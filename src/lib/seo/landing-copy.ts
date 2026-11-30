@@ -16,9 +16,9 @@ export function landingCopy(category: string | null, emirate: string | null): La
   return {
     categoryName: category ?? undefined,
     emirate: emirate ?? undefined,
-    title: `${Thing} in ${emirate ?? "UAE"} – Buy Excess & Unused Stock`,
+    title: category ? `${Thing} in ${emirate ?? "UAE"} – Buy Excess & Unused Stock` : `Surplus Stock ${emirate ?? "UAE"} – Excess Inventory & Clearance Stock in ${emirate ?? "the UAE"}`,
     heading: `${Thing} in ${emirate ?? "UAE"}`,
-    intro: `Buy ${thing} in ${where} from verified sellers: unused, excess and clearance stock from contractors, distributors and manufacturers, at below-market prices. Compare offers, check quantities and request quotes on StockOut.`,
+    intro: `Buy ${thing} in ${where} from verified sellers: unused excess inventory, overstock, clearance and leftover project stock from contractors, distributors and manufacturers, at below-market prices. Compare offers, check quantities and get freight delivery on StockOut.`,
     faq: [
       {
         q: `Where can I buy ${thing} in ${where}?`,
@@ -33,8 +33,12 @@ export function landingCopy(category: string | null, emirate: string | null): La
         a: "Yes. Send a request for quote with your BOQ or specification and verified sellers will reply with offers.",
       },
       {
-        q: "How do delivery and collection work?",
-        a: "Collection or delivery is agreed with the seller. Listings show the stock location so you can plan transport.",
+        q: `Can I sell my own ${thing} in ${where}?`,
+        a: `Yes. Verified UAE companies list surplus stock, excess inventory and dead stock on StockOut for free and sell to buyers across the Emirates.`,
+      },
+      {
+        q: "How does delivery work?",
+        a: "StockOut delivers by freight to your site in any of the 7 emirates. The delivery charge is shown at checkout before you pay.",
       },
     ],
   };

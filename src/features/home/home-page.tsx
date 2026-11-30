@@ -18,6 +18,7 @@ import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { useSeo } from "@/lib/seo/use-seo";
 import { organizationLd, websiteLd } from "@/lib/seo/schema";
+import { EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_SECTIONS, HOME_TITLE } from "@/lib/seo/home-copy";
 
 const LOCATION_KEY = "stockout.market.emirate";
 
@@ -99,11 +100,10 @@ const PROMISES = [
 
 export default function HomePage() {
   useSeo({
-    title: "StockOut (Stockoutme) – Surplus Stock Marketplace in UAE | Buy Excess Building Materials",
-    description:
-      "Find surplus stock in the UAE: pipes, cables, steel, cement, tiles and more from verified sellers in Dubai, Abu Dhabi and Sharjah. Buy unused excess inventory at below-market prices on StockOut (stockoutme.com).",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
     path: "/",
-    jsonLd: [organizationLd(), websiteLd()],
+    jsonLd: [organizationLd(), websiteLd(), faqLd(HOME_FAQ)],
   });
   const [emirate, setEmirate] = useStoredEmirate();
   const [categoryId, setCategoryId] = React.useState("");
@@ -135,7 +135,7 @@ export default function HomePage() {
               <SparkleIcon className="size-5" weight="bold" /> Smarter material sourcing
             </p>
             <h1 className="mt-3 font-heading text-[36px] font-bold leading-[40px] tracking-tight text-white sm:text-[56px] sm:leading-[60px]">
-              Find surplus stock.
+              Surplus stock in the UAE.
               <br />
               <span className="text-action">Verified for reuse.</span>
             </h1>
@@ -285,6 +285,8 @@ export default function HomePage() {
         viewAllHref={searchHref({ stateOrEmirate: emirate, inStockOnly: true })}
       />
 
+      <SurplusStockAbout />
+
       {/* Seller call to action */}
       <section className={`${SECTION} pb-14 pt-6`}>
         <div className="grid items-center gap-8 overflow-hidden rounded-[28px] border border-border bg-cream px-6 py-10 sm:px-10 lg:grid-cols-[1.1fr_1fr] lg:py-12">
@@ -324,5 +326,56 @@ export default function HomePage() {
         </div>
       </section>
     </>
+  );
+}
+
+const faqLd = (faq: Array<{ q: string; a: string }>) => ({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+});
+
+/** Plain-language "about surplus stock" block: the words people search for, in visible text (same copy as the prerender). */
+function SurplusStockAbout() {
+  return (
+    <section className={`${SECTION} py-8`} aria-labelledby="about-surplus-h">
+      <div className="rounded-[28px] border border-border bg-surface px-6 py-8 sm:px-10">
+        <h2 id="about-surplus-h" className={H2}>
+          Surplus stock in the UAE
+        </h2>
+        <div className="mt-5 grid gap-6 md:grid-cols-3">
+          {HOME_SECTIONS.map((x) => (
+            <div key={x.heading}>
+              <h3 className="font-heading text-base font-bold text-foreground">{x.heading}</h3>
+              <p className="mt-1.5 text-sm leading-6 text-body">{x.body}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {EMIRATE_LINKS.map((e) => (
+            <Link key={e} to={categoryPath(null, e)} className="font-medium text-foreground underline underline-offset-4">
+              Surplus stock in {e}
+            </Link>
+          ))}
+          <Link to="/categories" className="font-medium text-foreground underline underline-offset-4">
+            All surplus material categories
+          </Link>
+        </p>
+        <h3 className="mt-8 font-heading text-lg font-bold text-foreground">Questions about surplus stock</h3>
+        <div className="mt-3 divide-y divide-border rounded-2xl border border-border">
+          {HOME_FAQ.map((f) => (
+            <details key={f.q} className="group px-4 py-3">
+              <summary className="cursor-pointer list-none font-medium text-foreground marker:hidden">
+                <span className="flex items-center justify-between gap-3">
+                  {f.q}
+                  <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-45">+</span>
+                </span>
+              </summary>
+              <p className="mt-2 text-sm leading-6 text-body">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

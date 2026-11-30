@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isTestListing, listingSeo, type ListingSeoSource } from "../src/lib/seo/listing-seo";
 import { landingCopy } from "../src/lib/seo/landing-copy";
+import { EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_SECTIONS, HOME_TITLE, SEO_KEYWORDS } from "../src/lib/seo/home-copy";
 import { EMIRATES, SEO_INDEXING, SEO_MODE, SITE_PAGE_PATHS, SITE_URL, absoluteUrl, categoryPath, isCategoryPage, listingPath, pathIndexable } from "../src/lib/seo/site";
 import { breadcrumbLd, organizationLd, websiteLd } from "../src/lib/seo/schema";
 import type { SeoInput } from "../src/lib/seo/use-seo";
@@ -98,6 +99,7 @@ function head(s: SeoInput): string {
   return [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(desc)}" />`,
+    `<meta name="keywords" content="${esc(SEO_KEYWORDS.join(", "))}" />`,
     `<meta name="robots" content="${s.noindex || !pathIndexable(s.path) ? "noindex, follow" : "index, follow, max-image-preview:large"}" />`,
     `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:site_name" content="StockOut" />`,
@@ -121,6 +123,7 @@ function page(template: string, seo: SeoInput, body: string): string {
     .replace(/<title>[\s\S]*?<\/title>\s*/i, "")
     .replace(/<meta name="robots"[^>]*>\s*/i, "")
     .replace(/<meta name="description"[^>]*>\s*/i, "")
+    .replace(/<meta name="keywords"[^>]*>\s*/i, "")
     .replace(/<meta property="og:[^"]+"[^>]*>\s*/gi, "")
     .replace(/<meta name="twitter:[^"]+"[^>]*>\s*/gi, "")
     .replace(/<link rel="canonical"[^>]*>\s*/i, "")
@@ -273,17 +276,21 @@ async function main() {
     page(
       template,
       {
-        title: `${brand} – Surplus Stock Marketplace in UAE | Buy Excess Building Materials`,
-        description:
-          "StockOut (stockoutme.com) is the UAE marketplace for surplus stock: buy and sell unused pipes, cables, steel, cement, tiles and other construction and MEP materials from verified sellers in Dubai, Abu Dhabi and Sharjah.",
+        title: HOME_TITLE,
+        description: HOME_DESCRIPTION,
         path: "/",
-        jsonLd: [organizationLd(), websiteLd()],
+        jsonLd: [
+          organizationLd(),
+          websiteLd(),
+          { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: HOME_FAQ.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) },
+        ],
       },
       shell(
-        `<h1>${brand} – Surplus Stock Marketplace in UAE</h1>` +
-          `<p>StockOut (stockoutme.com) is a B2B marketplace in Dubai where contractors, MEP and fit-out companies and material merchants buy and sell surplus, excess and idle construction materials.</p>` +
-          `<p>Every seller is verified. Buyers pay by card, sellers confirm each order, and StockOut delivers by freight across all seven emirates.</p>` +
-          `<ul><li><a href="/categories">Browse surplus materials by category</a></li><li><a href="/sell">Sell your surplus stock on StockOut</a></li><li><a href="/legal">Policies and terms</a></li></ul>`,
+        `<h1>${esc(HOME_H1)} – ${brand}</h1>` +
+          `<p>StockOut (stockoutme.com) is a B2B marketplace in Dubai where contractors, MEP and fit-out companies and material merchants buy and sell surplus stock, excess inventory and leftover construction materials. Every seller is verified; buyers pay by card and StockOut delivers by freight across all seven emirates.</p>` +
+          HOME_SECTIONS.map((x) => `<h2>${esc(x.heading)}</h2><p>${esc(x.body)}</p>`).join("") +
+          `<ul>${EMIRATE_LINKS.map((e) => `<li><a href="${esc(categoryPath(null, e))}">Surplus stock in ${esc(e)}</a></li>`).join("")}<li><a href="/categories">Browse surplus materials by category</a></li><li><a href="/sell">Sell your surplus stock on StockOut</a></li><li><a href="/legal">Policies and terms</a></li></ul>` +
+          `<h2>Questions about surplus stock</h2>${HOME_FAQ.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}`,
       ),
     ),
   );
