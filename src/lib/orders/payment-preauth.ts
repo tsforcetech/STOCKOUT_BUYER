@@ -58,6 +58,8 @@ export const PREAUTH_MESSAGES: Record<string, string> = {
   PAYMENT_PREAUTH_IDEMPOTENCY_CONFLICT: "That payment request changed while it was being sent. Try again.",
   PAYMENT_PREAUTH_CURRENCY_UNSUPPORTED: "Payments are only taken in AED.",
   PAYMENT_PREAUTH_AMOUNT_MISMATCH: "Your total changed. Check the updated total, then try again.",
+  FREIGHT_QUOTE_EXPIRED: "The delivery price expired. We've fetched a new one; check the total, then try again.",
+  FREIGHT_PROVIDER_UNAVAILABLE: "Delivery pricing is unavailable right now. Please try again in a moment.",
   PAYMENT_PREAUTH_ACTIVE_ATTEMPT_CONFLICT: "A payment for this cart is already in progress. Finish it or wait a few minutes, then try again.",
   PAYMENT_PREAUTH_CHECKOUT_NOT_READY: "Your cart isn't ready for payment. Fix the items marked above first.",
   PAYMENT_PREAUTH_CHECKOUT_VALIDATION_FAILED: "Your cart isn't ready for payment. Fix the items marked above first.",

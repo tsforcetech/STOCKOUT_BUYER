@@ -134,7 +134,7 @@ function GuestCartPage() {
             ))}
             <div className="flex justify-between text-muted-foreground">
               <dt>Freight delivery (incl. VAT)</dt>
-              <dd>{formatMoney(FREIGHT_FEE_AED, "AED")} per order</dd>
+              <dd>{FREIGHT_FEE_AED != null ? `${formatMoney(FREIGHT_FEE_AED, "AED")} per order` : "Quoted at checkout"}</dd>
             </div>
           </dl>
           {/* Checkout needs an account (server cart + readiness). After sign-in the cart page offers to move these items

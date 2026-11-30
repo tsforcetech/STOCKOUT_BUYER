@@ -32,6 +32,8 @@ export const env = {
   orderLifecycleEnabled: import.meta.env.VITE_ORDER_LIFECYCLE === "on",
   /** SUS-03 buyer/seller impact reports. Off unless "on" (Wave A public activation is policy-gated). */
   sustainabilityReportsEnabled: import.meta.env.VITE_SUSTAINABILITY_REPORTS === "on",
+  /** Flat delivery price shown before checkout (e.g. "10"). Unset = delivery is quoted per order at checkout. */
+  fixedFreightAed: Number(import.meta.env.VITE_FREIGHT_FIXED_AED) > 0 ? Number(import.meta.env.VITE_FREIGHT_FIXED_AED) : null,
   /** Firebase web push (public web-app config + public VAPID key). Push stays off unless every value is set. */
   firebase: {
     apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? "",

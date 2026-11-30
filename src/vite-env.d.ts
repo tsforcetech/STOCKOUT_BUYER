@@ -16,6 +16,7 @@ interface ImportMetaEnv {
   readonly VITE_ORDER_PLACEMENT?: string;
   readonly VITE_IMPACT_BANNERS?: string;
   /** "on" shows SUS-03 sustainability impact reports (default: off). */
+  readonly VITE_FREIGHT_FIXED_AED?: string;
   readonly VITE_SUSTAINABILITY_REPORTS?: string;
   readonly VITE_FIREBASE_API_KEY?: string;
   readonly VITE_FIREBASE_AUTH_DOMAIN?: string;

@@ -159,7 +159,7 @@ export function AddToCart({ listing }: { listing: AddToCartListing }) {
       </div>
       <p className="mt-3 text-sm text-body">
         Total <span className="font-heading font-bold text-foreground">{formatMoney(listing.basePrice! * qty, listing.currency)}</span>
-        {showsFreight(listing.currency) && <span className="text-body"> + {formatMoney(FREIGHT_FEE_AED, "AED")} delivery</span>}
+        {showsFreight(listing.currency) && FREIGHT_FEE_AED != null && <span className="text-body"> + {formatMoney(FREIGHT_FEE_AED, "AED")} delivery</span>}
         <span className="text-muted-foreground">
           {" "}
           · {formatNumber(max)} {listing.unitSymbol ?? ""} available
@@ -169,7 +169,13 @@ export function AddToCart({ listing }: { listing: AddToCartListing }) {
         <p className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">
           <TruckIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            Delivered to your site: <span className="font-medium text-foreground">{formatMoney(FREIGHT_FEE_AED, "AED")} per order</span>, VAT included. One charge for the whole order, however many sellers.
+            {FREIGHT_FEE_AED != null ? (
+              <>
+                Delivered to your site: <span className="font-medium text-foreground">{formatMoney(FREIGHT_FEE_AED, "AED")} per order</span>, VAT included. One charge for the whole order, however many sellers.
+              </>
+            ) : (
+              <>Delivered to your site. The delivery price is quoted at checkout once you choose your address, VAT included.</>
+            )}
           </span>
         </p>
       )}

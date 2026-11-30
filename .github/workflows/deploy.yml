@@ -97,6 +97,10 @@ jobs:
           VITE_SEO_INDEXING: "site"
           # "Launching soon" cover on the home page. Off since 27 Nov 2026 (owner decision): the home page shows directly.
           VITE_LAUNCH_COVER: "off"
+          # Flat delivery price shown on cards and cart before checkout. "10" = AED 10 fixed (owner decision 22 Nov).
+          # Remove it when the backend's dynamic delivery pricing (provider quote + 10%) is live; then cards say
+          # "quoted at checkout". Checkout always shows the server's price either way.
+          VITE_FREIGHT_FIXED_AED: "10"
           # Stripe TEST mode payment, order placement and order steps ON for everyone (owner decision 21 Nov 2026).
           # Publishable test key only (public by design); secret and webhook keys never belong in the frontend.
           VITE_STRIPE_PUBLISHABLE_KEY: "pk_test_51UUX8E2azzjgX9VbZpenD5HVTmeZuZYehICbFhyyu0ne9tyBCE8yEC2Bw45cGzTJyzlN0c2tD2Kc67KLq6FrwUsH00ywmEwIjA"

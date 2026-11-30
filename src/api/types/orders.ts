@@ -214,6 +214,14 @@ export interface CheckoutValidationResult {
   deliveryPolicyGateStatus?: string | null;
   deliveryTaxIssuerRole?: string | null;
   freightAllocationBasis?: string | null;
+  /** Dynamic delivery pricing (handoff 30 Nov): gross delivery price the buyer pays (provider quote + StockOut 10%). */
+  customerDeliveryCharge?: number | null;
+  /** e.g. "QUIQUP"; "NONE" for self-collection. Never the provider's own cost or the markup. */
+  deliveryProvider?: string | null;
+  providerQuoteReference?: string | null;
+  quoteTimestampUtc?: string | null;
+  /** The quote must be refreshed after this moment (FREIGHT_QUOTE_EXPIRED). */
+  quoteExpiresAtUtc?: string | null;
   sellerSubOrders: SellerSubOrderPreviewDto[];
   blockers: CheckoutBlockerDto[];
   /** base64 8-byte cart rowversion */

@@ -23,6 +23,14 @@ export const BLOCKER_TEXT: Record<string, string> = {
   COM_DEL_MODE_POLICY_GATED: "Freight delivery orders aren't open yet. Your cart is saved; you can order as soon as they open.",
   FREIGHT_VAT_OR_TAX_ISSUER_UNAPPROVED: "Freight delivery orders aren't open yet. Your cart is saved; you can order as soon as they open.",
   FREIGHT_PROVIDER_UNAVAILABLE: "Freight pricing is unavailable right now. Please try again later.",
+  // Dynamic delivery pricing (handoff 30 Nov).
+  FREIGHT_QUOTE_EXPIRED: "The delivery price has expired. We're getting a new price; check the total before paying.",
+  FREIGHT_QUOTE_INVALID: "We couldn't get a delivery price for this order. Please try again in a moment.",
+  FREIGHT_COLLECTION_ADDRESS_MISSING: "One seller hasn't set a pickup address yet, so delivery can't be priced. Remove their items or try again later.",
+  FREIGHT_DELIVERY_ADDRESS_MISSING: "Your delivery address is incomplete. Edit it under Delivery (street, area, emirate and map pin).",
+  FREIGHT_SHIPMENT_DATA_MISSING: "Some items are missing size or weight details, so delivery can't be priced yet. Contact StockOut support.",
+  FREIGHT_PRICING_CONFIGURATION_INVALID: "Freight pricing is unavailable right now. Please try again later.",
+  COM_DEL_MIXED_MODES_UNSUPPORTED: "All sellers in one order must use the same delivery option. Choose one delivery option for the whole order.",
   FREIGHT_MULTI_SELLER_ALLOCATION_UNAPPROVED: "Orders from more than one seller can't be delivered together yet. Order from one seller at a time.",
   // BE-12: a temporary outage of the company check. Never a reason to re-verify identity.
   BUYER_ELIGIBILITY_UNAVAILABLE: "We couldn't confirm your company's buying access right now. Please try again in a moment.",

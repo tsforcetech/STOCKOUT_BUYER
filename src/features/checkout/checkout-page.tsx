@@ -374,7 +374,7 @@ function GeneralBlocker({ code, text }: { code: string; text: string }) {
   );
 }
 
-function OrderSummary({
+export function OrderSummary({
   readiness,
   loading,
   error,
@@ -399,8 +399,10 @@ function OrderSummary({
   const general = blockers.filter((b) => !b.listingId);
   const account = general.filter((b) => BUYER_BLOCKERS.includes(b.code));
   const lineIssues = blockers.some((b) => b.listingId) || !!r?.sellerSubOrders.some((g) => g.lines.some((l) => !l.isPurchasable));
-  // Freight is priced by the server once an address is chosen: one AED 10 gross charge per order (VAT included).
-  const freight = r?.deliveryMode ? (r.deliveryFeeSubtotal ?? 0) + (r.deliveryVatAmount ?? 0) : null;
+  // Freight is priced by the server once an address is chosen (VAT included): the provider quote + 10% when dynamic
+  // pricing is live (customerDeliveryCharge), else the fixed charge (fee + VAT). Never calculated here.
+  const freight = r?.deliveryMode ? (r.customerDeliveryCharge ?? (r.deliveryFeeSubtotal ?? 0) + (r.deliveryVatAmount ?? 0)) : null;
+  const quoteUntil = r?.deliveryMode && r.quoteExpiresAtUtc ? new Date(r.quoteExpiresAtUtc) : null;
   return (
     <aside className="h-fit rounded-2xl border border-border bg-surface p-5 shadow-raised lg:sticky lg:top-[176px]" aria-label="Order summary">
       <h2 className="font-heading text-lg font-bold text-foreground">Order summary</h2>
@@ -435,6 +437,11 @@ function OrderSummary({
             <dt className="text-muted-foreground">{freight != null ? "Freight delivery (incl. VAT)" : "Delivery"}</dt>
             <dd className={freight != null ? "text-foreground" : "text-right text-muted-foreground"}>{freight != null ? formatMoney(freight, r.currency) : "Choose an address"}</dd>
           </div>
+          {quoteUntil && !Number.isNaN(quoteUntil.getTime()) && (
+            <p className="text-right text-xs text-muted-foreground">
+              Delivery price held until {quoteUntil.toLocaleTimeString("en-AE", { hour: "numeric", minute: "2-digit" })}; refreshed automatically after that.
+            </p>
+          )}
           <div className="flex justify-between border-t border-border pt-2">
             <dt className="font-medium text-foreground">Estimated total</dt>
             <dd className="font-heading text-xl font-bold text-foreground">{noTax ? "—" : formatMoney(r.estimatedPayableTotal, r.currency)}</dd>
@@ -556,6 +563,16 @@ export default function CheckoutPage() {
     retry: (n, e) => !(isApiError(e) && e.status >= 400 && e.status < 500) && n < 1,
     staleTime: 0,
   });
+  // A delivery quote is valid for a short time (15 min): fetch a new one the moment it expires, before payment.
+  const quoteExpiry = readiness.data?.quoteExpiresAtUtc ? Date.parse(readiness.data.quoteExpiresAtUtc) : NaN;
+  React.useEffect(() => {
+    if (Number.isNaN(quoteExpiry)) return;
+    const ms = Math.max(quoteExpiry - Date.now(), 0) + 1000;
+    if (ms > 2 ** 31 - 1) return;
+    const t = window.setTimeout(() => void readiness.refetch(), ms);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-arm only when the quote changes
+  }, [quoteExpiry]);
 
   if (q.isLoading || (q.data && !reviewed))
     return (

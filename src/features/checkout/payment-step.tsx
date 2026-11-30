@@ -198,7 +198,7 @@ export function PaymentStep({
     // Keep the key only when the server may have created the attempt; a definite refusal gets a fresh key next time.
     if (!uncertain) remember(null);
     if (code && PREAUTH_CART_STALE.has(code)) onCartStale();
-    if (code === "PAYMENT_PREAUTH_AMOUNT_MISMATCH" || code === "INSUFFICIENT_STOCK") onReadinessStale();
+    if (code === "PAYMENT_PREAUTH_AMOUNT_MISMATCH" || code === "INSUFFICIENT_STOCK" || code === "FREIGHT_QUOTE_EXPIRED") onReadinessStale();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- react to a new error only
   }, [initiate.error]);
 
