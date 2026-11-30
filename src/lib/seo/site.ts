@@ -9,8 +9,8 @@ export const SITE_NAME = "StockOut";
 /**
  * Search-engine switch (VITE_SEO_INDEXING in deploy.yml):
  * - "off"  : every page noindex (pre-launch).
- * - "site" : only StockOut's own pages (home, sell, policies) are indexed, so a search for StockOut finds the site;
- *            listings, categories and search stay noindex and out of the sitemap while the catalogue is dummy data.
+ * - "site" : StockOut's own pages (home, sell, policies) and the category pages are indexed, so searches for StockOut
+ *            or a material category find the site; listings and search stay noindex while the catalogue is dummy data.
  * - "on"   : everything public is indexed and every listing is in the sitemap (real catalogue).
  */
 export const SEO_MODE: "off" | "site" | "on" = (() => {
@@ -27,8 +27,14 @@ export const isSitePage = (path: string) => {
   return SITE_PAGE_PATHS.includes(p) || p.startsWith("/legal/");
 };
 
+/** Category pages (all categories + each category / emirate landing page): indexed from "site" mode on. */
+export const isCategoryPage = (path: string) => {
+  const p = path.split(/[?#]/)[0].replace(/\/+$/, "");
+  return p === "/categories" || p.startsWith("/c/");
+};
+
 /** Whether a public page at this path may be indexed under the current mode. */
-export const pathIndexable = (path: string) => SEO_MODE === "on" || (SEO_MODE === "site" && isSitePage(path));
+export const pathIndexable = (path: string) => SEO_MODE === "on" || (SEO_MODE === "site" && (isSitePage(path) || isCategoryPage(path)));
 
 /** Production host check (noindex everywhere else so copies don't compete with the real site). */
 export const isCanonicalHost = () => typeof location !== "undefined" && location.host === SITE_HOST;

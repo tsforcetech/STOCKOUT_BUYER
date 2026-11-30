@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isTestListing, listingSeo, type ListingSeoSource } from "../src/lib/seo/listing-seo";
 import { landingCopy } from "../src/lib/seo/landing-copy";
-import { EMIRATES, SEO_INDEXING, SEO_MODE, SITE_PAGE_PATHS, SITE_URL, absoluteUrl, categoryPath, listingPath, pathIndexable } from "../src/lib/seo/site";
+import { EMIRATES, SEO_INDEXING, SEO_MODE, SITE_PAGE_PATHS, SITE_URL, absoluteUrl, categoryPath, isCategoryPage, listingPath, pathIndexable } from "../src/lib/seo/site";
 import { breadcrumbLd, organizationLd, websiteLd } from "../src/lib/seo/schema";
 import type { SeoInput } from "../src/lib/seo/use-seo";
 
@@ -214,9 +214,11 @@ async function main() {
   for (const t of targets) {
     const copy = landingCopy(t.name, t.emirate);
     const p = categoryPath(t.name, t.emirate);
-    const items = listings
+    const matching = listings
       .filter((l) => (!t.name || (l.categoryBreadcrumb.length ? l.categoryBreadcrumb : [l.categoryName]).includes(t.name)) && (!t.emirate || l.location.stateOrEmirate === t.emirate))
       .slice(0, 60);
+    // "site" mode: the catalogue is dummy data, so crawlers get the category copy without the product list.
+    const items = SEO_INDEXING ? matching : [];
     const seo: SeoInput = {
       title: copy.title,
       description: copy.intro,
@@ -227,7 +229,7 @@ async function main() {
           "@type": "CollectionPage",
           name: copy.heading,
           url: absoluteUrl(p),
-          mainEntity: {
+          mainEntity: items.length === 0 ? undefined : {
             "@type": "ItemList",
             numberOfItems: items.length,
             itemListElement: items.slice(0, 24).map((l, i) => ({ "@type": "ListItem", position: i + 1, name: l.title, url: absoluteUrl(listingPath(l.listingId, l.title, l.location.stateOrEmirate || l.location.city)) })),
@@ -249,6 +251,19 @@ async function main() {
     write(p, page(template, seo, body));
     urls.push({ loc: p, priority: t.name ? (t.emirate ? "0.7" : "0.8") : "0.8" });
   }
+
+  // All categories: one crawlable page linking every category landing page.
+  write(
+    "/categories",
+    page(
+      template,
+      { title: "All Surplus Material Categories in UAE | StockOut", description: "Browse every category of surplus construction, MEP and industrial materials on StockOut (stockoutme.com): pipes, cables, HVAC, steel, tiles, paints and more across the UAE.", path: "/categories" },
+      shell(
+        `<h1>Surplus material categories in the UAE</h1><p>Find excess and unused construction, MEP and industrial materials by category on StockOut.</p>` +
+          `<ul>${cats.map((c) => `<li><a href="${esc(categoryPath(c.name))}">Surplus ${esc(c.name)} in UAE</a></li>`).join("")}</ul>`,
+      ),
+    ),
+  );
 
   // StockOut's own pages get real text, canonical and robots in the first HTML (crawlers don't wait for the app).
   // index.html is also the app fallback for other routes; the app sets their own tags when it starts.
@@ -298,7 +313,7 @@ async function main() {
   const sitemapUrls = SEO_INDEXING
     ? urls
     : SEO_MODE === "site"
-      ? SITE_PAGE_PATHS.map((loc) => ({ loc, priority: loc === "/" ? "1.0" : "0.6" }))
+      ? [...SITE_PAGE_PATHS.map((loc) => ({ loc, priority: loc === "/" ? "1.0" : "0.6" })), ...urls.filter((u) => isCategoryPage(u.loc))]
       : urls.filter((u) => u.loc === "/" || u.loc === "/categories");
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -306,7 +321,7 @@ async function main() {
     `\n</urlset>\n`;
   fs.writeFileSync(path.join(DIST, "sitemap.xml"), xml);
   fs.writeFileSync(path.join(DIST, "prerender-manifest.json"), JSON.stringify({ generatedAt: new Date().toISOString(), site: SITE_URL, pages: urls.map((u) => u.loc) }, null, 1));
-  console.log(`prerender: indexing ${SEO_MODE === "on" ? "ON" : SEO_MODE === "site" ? "SITE PAGES ONLY (listings noindex)" : "OFF (pre-launch: all pages noindex)"}; ${sitemapUrls.length} sitemap URLs; ${urls.length} pages (${listings.length} listings, ${targets.length} landing pages)`);
+  console.log(`prerender: indexing ${SEO_MODE === "on" ? "ON" : SEO_MODE === "site" ? "SITE + CATEGORY PAGES (listings noindex)" : "OFF (pre-launch: all pages noindex)"}; ${sitemapUrls.length} sitemap URLs; ${urls.length} pages (${listings.length} listings, ${targets.length} landing pages)`);
 }
 
 main().catch((e) => {

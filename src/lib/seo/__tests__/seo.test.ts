@@ -77,8 +77,8 @@ describe("site-only indexing (VITE_SEO_INDEXING=site)", () => {
     const site = await import("../site");
     expect(site.SEO_MODE).toBe("site");
     expect(site.SEO_INDEXING).toBe(false);
-    for (const p of ["/", "/sell", "/legal", "/legal/terms-of-use", "/sell/"]) expect(site.pathIndexable(p)).toBe(true);
-    for (const p of ["/search", "/categories", "/c/ppr-pipes", "/listings/ppr-pipe-1d34d692-0000-4000-8000-000000000001", "/account"]) expect(site.pathIndexable(p)).toBe(false);
+    for (const p of ["/", "/sell", "/legal", "/legal/terms-of-use", "/sell/", "/categories", "/c/ppr-pipes-and-fittings", "/c/ppr-pipes-and-fittings-in-dubai"]) expect(site.pathIndexable(p)).toBe(true);
+    for (const p of ["/search", "/search?q=pipe", "/listings/ppr-pipe-1d34d692-0000-4000-8000-000000000001", "/account"]) expect(site.pathIndexable(p)).toBe(false);
     vi.unstubAllEnvs();
     vi.resetModules();
   });
