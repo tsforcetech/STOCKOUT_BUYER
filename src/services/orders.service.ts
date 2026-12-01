@@ -1,3 +1,4 @@
+import type { CancellationPreviewDto, SellerCancelSubOrderRequest, SellerCancelSubOrderResponse } from "@/api/types/cancellation";
 import { http } from "@/lib/api/client";
 import type { CheckoutValidationResult, MarketplaceOrderDto, SellerSubOrderDto } from "@/api/types/orders";
 
@@ -13,6 +14,11 @@ export const ORDER_PAGE_SIZE = 20;
  * Never send `status`: server-side filtering is unsupported (400 STATUS_FILTERING_UNSUPPORTED).
  */
 export const ordersService = {
+  /**
+   * POST /buyer/checkout/quote: readiness for a chosen Porter vehicle (GET readiness can't carry one). Same result shape.
+   */
+  checkoutQuote: (cartRowVersion: string | null | undefined, body: { deliveryMode: string; deliveryAddressId: string; selectedVehicleType: string; selectedVehicleId: number }, signal?: AbortSignal) =>
+    http.post<CheckoutValidationResult>("/api/v1/buyer/checkout/quote", { ...body, expectedCartRowVersion: cartRowVersion ?? null }, { signal, headers: cartRowVersion ? { "If-Match": `"${cartRowVersion}"` } : undefined }),
   /** If-Match: the cart rowVersion being reviewed (409 CART_CONCURRENCY_CONFLICT when the cart changed). */
   /** With a delivery mode and address the result includes freight (AED 10 gross) and address / map-pin blockers. */
   checkoutReadiness: (cartRowVersion?: string | null, signal?: AbortSignal, delivery?: { deliveryMode: string; deliveryAddressId: string } | null) =>
@@ -35,6 +41,15 @@ export const sellerOrderActions = {
     http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/confirm`, { expectedRowVersion }, { query: { sellerId } }),
   reject: (sellerId: string, subOrderId: string, reason: string, expectedRowVersion: string) =>
     http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/reject`, { reason, expectedRowVersion }, { query: { sellerId } }),
+  /** Delivery-cancellation handoff 30 Nov: what cancelling this seller part means (buyer refund, seller delivery liability). */
+  cancelPreview: (sellerId: string, subOrderId: string, signal?: AbortSignal) =>
+    http.get<CancellationPreviewDto>(`/api/v1/seller/orders/${seg(subOrderId)}/cancellation-preview`, { query: { sellerId }, signal }),
+  /** Cancels this seller's part of a confirmed order; the rest of the order carries on. */
+  cancel: (sellerId: string, subOrderId: string, body: SellerCancelSubOrderRequest) =>
+    http.post<SellerCancelSubOrderResponse>(`/api/v1/seller/orders/${seg(subOrderId)}/cancel`, body, {
+      query: { sellerId },
+      headers: { "If-Match": `"${body.expectedRowVersion}"`, "Idempotency-Key": body.idempotencyKey },
+    }),
 };
 
 export const orderKeys = {

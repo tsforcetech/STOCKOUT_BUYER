@@ -18,6 +18,8 @@ import { addressKeys, addressesService, type AddressOwner } from "@/services/add
 import { addressLine } from "@/features/addresses/addresses-page";
 import { deliveryAddressLines } from "@/features/checkout/order-confirmation-page";
 import { statusIs } from "./order-status";
+import { CancellationBreakdown, previewUnavailable } from "./cancellation-breakdown";
+import type { CancellationPreviewDto } from "@/api/types/cancellation";
 
 /* ------------------------------------------------------------------ rules ------------------------------------------------------------------ */
 // Mirrors the server checks (OrderReconciliationRepository / BuyerOrderService, 27 Nov 2026). The server decides; these
@@ -82,7 +84,10 @@ function useRefreshOrder(orderId: string) {
 
 /* -------------------------------------------------------------- cancel dialog -------------------------------------------------------------- */
 
-function CancelDialog({ open, onOpenChange, title, description, confirmLabel, run, onDone }: {
+function CancelDialog({ open, onOpenChange, title, description, confirmLabel, run, onDone, preview, previewKey }: {
+  /** Server-calculated refund for this cancellation; shown before confirming. */
+  preview?: (signal?: AbortSignal) => Promise<CancellationPreviewDto>;
+  previewKey?: readonly unknown[];
   open: boolean;
   onOpenChange: (o: boolean) => void;
   title: string;
@@ -91,6 +96,15 @@ function CancelDialog({ open, onOpenChange, title, description, confirmLabel, ru
   run: (body: { reason: string; remarks: string | null; idempotencyKey: string }) => Promise<unknown>;
   onDone: () => void;
 }) {
+  const pq = useQuery({
+    queryKey: ["buyer-cancel-preview", ...(previewKey ?? [])],
+    queryFn: ({ signal }) => preview!(signal),
+    enabled: open && !!preview,
+    retry: false,
+    staleTime: 0,
+  });
+  // When the server says how the money works, its words replace the generic money line.
+  const shown = pq.data && !previewUnavailable(pq.error) ? pq.data : undefined;
   const [reason, setReason] = React.useState(REASONS[0]);
   const [remarks, setRemarks] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -114,8 +128,18 @@ function CancelDialog({ open, onOpenChange, title, description, confirmLabel, ru
     }
   };
   return (
-    <ConfirmDialog open={open} onOpenChange={onOpenChange} title={title} description={description} confirmLabel={confirmLabel} cancelLabel="Keep it" loading={busy} onConfirm={() => void submit()}>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={shown ? description.split(". ")[0] + "." : description}
+      confirmLabel={confirmLabel}
+      cancelLabel="Keep it"
+      loading={busy}
+      onConfirm={() => void submit()}
+    >
       <div className="space-y-3">
+        {preview && (pq.isLoading || shown) && <CancellationBreakdown preview={shown} loading={pq.isLoading} viewer="buyer" />}
         {error != null && (
           <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger-soft-foreground">
             {actionMessage(error)}
@@ -158,6 +182,8 @@ export function CancelSellerPart({ order, sub }: { order: MarketplaceOrderDto; s
         description={`Only ${sub.subOrderNumber} is cancelled; the rest of your order carries on. ${moneyLine(order)}`}
         confirmLabel="Cancel these items"
         run={(b) => buyerOrderActions.cancelSubOrder(order.orderId, sub.subOrderId, { ...b, expectedRowVersion: sub.rowVersion })}
+        preview={(signal) => buyerOrderActions.cancelPartPreview(order.orderId, sub.subOrderId, signal)}
+        previewKey={[order.orderId, sub.subOrderId, sub.rowVersion]}
         onDone={() => (setDone(true), void refresh())}
       />
     </>
@@ -313,6 +339,8 @@ export function CancelOrderCard({ order }: { order: MarketplaceOrderDto }) {
         description={`Every seller's items in this order are cancelled. ${moneyLine(order)}`}
         confirmLabel="Cancel order"
         run={(b) => buyerOrderActions.cancelOrder(order.orderId, { ...b, expectedRowVersion: order.rowVersion })}
+        preview={(signal) => buyerOrderActions.cancelPreview(order.orderId, signal)}
+        previewKey={[order.orderId, order.rowVersion]}
         onDone={() => (setDone(true), void refresh())}
       />
     </section>

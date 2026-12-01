@@ -32,7 +32,7 @@ import { orderKeys, ordersService } from "@/services/orders.service";
 import { PurchasingAccount } from "./purchasing-account";
 import { CheckoutAddressPicker } from "@/features/addresses/checkout-address-picker";
 import type { AddressOwner } from "@/services/addresses.service";
-import type { CheckoutValidationResult, OrderLinePreviewDto } from "@/api/types/orders";
+import type { CheckoutValidationResult, DeliveryVehicleOptionDto, OrderLinePreviewDto } from "@/api/types/orders";
 import { env } from "@/config/env";
 import { PaymentStep } from "./payment-step";
 import { BUYER_DELIVERY_MODE } from "@/lib/orders/order-placement";
@@ -314,7 +314,7 @@ function addressOwnerFor(cart: BuyerCartResponse, readiness: CheckoutValidationR
  * Delivery: StockOut ships every order by freight to the chosen site (owner decision 21 Nov 2026), so there is no
  * method to pick and no collection option; the buyer only chooses the address.
  */
-function DeliverySection({ addressOwner, onAddressChange }: { addressOwner: AddressOwner | null; onAddressChange: (addressId: string | null) => void }) {
+function DeliverySection({ addressOwner, onAddressChange, vehicles }: { addressOwner: AddressOwner | null; onAddressChange: (addressId: string | null) => void; vehicles?: React.ReactNode }) {
   return (
     <section className={sectionCls} aria-labelledby="co-delivery-h">
       <SectionTitle id="co-delivery-h" n={3} title="Delivery" />
@@ -328,6 +328,7 @@ function DeliverySection({ addressOwner, onAddressChange }: { addressOwner: Addr
         </div>
       </div>
       <CheckoutAddressPicker owner={addressOwner} onChange={onAddressChange} />
+      {vehicles}
     </section>
   );
 }
@@ -401,7 +402,8 @@ export function OrderSummary({
   const lineIssues = blockers.some((b) => b.listingId) || !!r?.sellerSubOrders.some((g) => g.lines.some((l) => !l.isPurchasable));
   // Freight is priced by the server once an address is chosen (VAT included): the provider quote + 10% when dynamic
   // pricing is live (customerDeliveryCharge), else the fixed charge (fee + VAT). Never calculated here.
-  const freight = r?.deliveryMode ? (r.customerDeliveryCharge ?? (r.deliveryFeeSubtotal ?? 0) + (r.deliveryVatAmount ?? 0)) : null;
+  const freight = r?.deliveryMode ? deliveryGross(r) : null;
+  const perSeller = r?.deliveryMode && r.sellerSubOrders.length > 1 && r.sellerSubOrders.some((g) => (g.deliveryFeeSubtotal ?? 0) + (g.deliveryVatAmount ?? 0) > 0) ? r.sellerSubOrders : null;
   const quoteUntil = r?.deliveryMode && r.quoteExpiresAtUtc ? new Date(r.quoteExpiresAtUtc) : null;
   return (
     <aside className="h-fit rounded-2xl border border-border bg-surface p-5 shadow-raised lg:sticky lg:top-[176px]" aria-label="Order summary">
@@ -437,6 +439,13 @@ export function OrderSummary({
             <dt className="text-muted-foreground">{freight != null ? "Freight delivery (incl. VAT)" : "Delivery"}</dt>
             <dd className={freight != null ? "text-foreground" : "text-right text-muted-foreground"}>{freight != null ? formatMoney(freight, r.currency) : "Choose an address"}</dd>
           </div>
+          {perSeller &&
+            perSeller.map((g) => (
+              <div key={g.sellerId} className="flex justify-between pl-3 text-xs text-muted-foreground">
+                <dt className="min-w-0 truncate">{g.sellerDisplayName || "Seller"}{g.selectedVehicleType ? ` · ${g.selectedVehicleType}` : ""}</dt>
+                <dd>{formatMoney((g.deliveryFeeSubtotal ?? 0) + (g.deliveryVatAmount ?? 0), r.currency)}</dd>
+              </div>
+            ))}
           {quoteUntil && !Number.isNaN(quoteUntil.getTime()) && (
             <p className="text-right text-xs text-muted-foreground">
               Delivery price held until {quoteUntil.toLocaleTimeString("en-AE", { hour: "numeric", minute: "2-digit" })}; refreshed automatically after that.
@@ -553,10 +562,16 @@ export default function CheckoutPage() {
   React.useEffect(() => {
     if (q.data && !reviewed) setReviewed({ rowVersion: q.data.rowVersion, cart: q.data });
   }, [q.data, reviewed]);
+  // Porter vehicle the buyer picked (pricing handoff v1.1). Reset when the address changes: options differ per route.
+  const [vehicle, setVehicle] = React.useState<{ type: string; id: number } | null>(null);
+  React.useEffect(() => setVehicle(null), [deliveryAddressId]);
   const readiness = useQuery({
     // With the chosen address the server adds freight (AED 10 gross) and checks the address map pin (handoff 22 Nov).
-    queryKey: orderKeys.readiness(reviewed?.rowVersion, deliveryAddressId),
-    queryFn: ({ signal }) => ordersService.checkoutReadiness(reviewed?.rowVersion, signal, deliveryAddressId ? { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId } : null),
+    queryKey: [...orderKeys.readiness(reviewed?.rowVersion, deliveryAddressId), vehicle?.id ?? null],
+    queryFn: ({ signal }) =>
+      deliveryAddressId && vehicle
+        ? ordersService.checkoutQuote(reviewed?.rowVersion, { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId, selectedVehicleType: vehicle.type, selectedVehicleId: vehicle.id }, signal)
+        : ordersService.checkoutReadiness(reviewed?.rowVersion, signal, deliveryAddressId ? { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId } : null),
     placeholderData: (prev) => prev,
     enabled: !!reviewed && reviewed.cart.itemCount > 0,
     // 400/409 are answers, not glitches: never resend the same If-Match.
@@ -624,7 +639,15 @@ export default function CheckoutPage() {
         <div className="min-w-0 space-y-4">
           <BuyerSection readiness={readiness.data} onRetry={() => void readiness.refetch()} cart={cart} onCartChanged={(c) => (queryClient.setQueryData(commerceKeys.cart, c), setReviewed({ rowVersion: c.rowVersion, cart: c }))} />
           <ItemsSection cart={cart} readiness={readiness.data} />
-          <DeliverySection addressOwner={addressOwnerFor(reviewed.cart, readiness.data)} onAddressChange={setDeliveryAddressId} />
+          <DeliverySection
+            addressOwner={addressOwnerFor(reviewed.cart, readiness.data)}
+            onAddressChange={setDeliveryAddressId}
+            vehicles={
+              deliveryAddressId && !!readiness.data?.availableVehicleOptions?.length ? (
+                <VehiclePicker options={readiness.data.availableVehicleOptions} selectedId={vehicle?.id ?? readiness.data.selectedVehicleId ?? null} currency={readiness.data.currency} onSelect={(o) => setVehicle({ type: o.vehicleType, id: o.vehicleId })} />
+              ) : null
+            }
+          />
           <PaymentSection
             payment={{
               cart,
@@ -643,5 +666,58 @@ export default function CheckoutPage() {
         <OrderSummary readiness={readiness.data} loading={readiness.isLoading} error={readiness.error} onRetry={() => void readiness.refetch()} placed={placedOrder} authorised={cardAuthorised} />
       </div>
     </div>
+  );
+}
+
+/** Gross delivery the buyer pays: the Porter quote (+10%) when the server gives one, else fee + VAT (fixed AED 10). */
+export function deliveryGross(r: CheckoutValidationResult): number {
+  return r.customerDeliveryCharge != null && r.customerDeliveryCharge > 0 ? r.customerDeliveryCharge : (r.deliveryFeeSubtotal ?? 0) + (r.deliveryVatAmount ?? 0);
+}
+
+const SUITABILITY_TEXT: Record<string, string> = {
+  UNSUITABLE: "Too small for these items",
+  INSUFFICIENT_SHIPMENT_DATA: "Item sizes missing; StockOut must check",
+  UNVERIFIED_LIMITS_UNCONFIGURED: "Not yet checked for these items",
+};
+
+/**
+ * Porter vehicles for this route (pricing handoff v1.1/v1.2). Prices come from the server (Porter fare + 10%, VAT incl.).
+ * Only eligible vehicles can be picked; an available but unchecked or unsuitable vehicle is shown greyed with the reason.
+ */
+export function VehiclePicker({ options, selectedId, currency, onSelect }: { options: DeliveryVehicleOptionDto[]; selectedId: number | null; currency: string; onSelect: (o: DeliveryVehicleOptionDto) => void }) {
+  const anyEligible = options.some((o) => o.isEligible);
+  return (
+    <fieldset className="mt-5">
+      <legend className="text-sm font-semibold text-foreground">Choose a delivery vehicle</legend>
+      {!anyEligible && (
+        <p role="alert" className="mt-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
+          None of these vehicles has been confirmed as big enough for your items yet. Contact StockOut support to arrange delivery.
+        </p>
+      )}
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        {options.map((o) => {
+          const checked = selectedId === o.vehicleId;
+          return (
+            <label
+              key={o.vehicleId}
+              className={cn(
+                "flex cursor-pointer flex-col rounded-xl border p-3 text-sm transition-colors",
+                checked ? "border-ink bg-surface-muted" : "border-border hover:bg-surface-muted",
+                !o.isEligible && "cursor-not-allowed opacity-60 hover:bg-transparent",
+              )}
+            >
+              <span className="flex items-center gap-2">
+                <input type="radio" name="delivery-vehicle" className="accent-[#1A1A1A]" checked={checked} disabled={!o.isEligible} onChange={() => onSelect(o)} />
+                <span className="font-semibold text-foreground">{o.vehicleType}</span>
+              </span>
+              <span className="mt-1 font-heading text-base font-bold text-foreground">{formatMoney(o.customerDeliveryCharge, o.currency || currency)}</span>
+              <span className="text-xs text-muted-foreground">
+                {o.isEligible ? (o.etaMinutes != null ? `Pickup in about ${Math.round(o.etaMinutes)} ${o.etaUnit || "min"}` : "VAT included") : SUITABILITY_TEXT[o.suitabilityStatus] ?? o.ineligibilityReason ?? "Not available"}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

@@ -13,6 +13,10 @@ export interface CreatePaymentAuthorizationRequest {
   /** Freight (handoff 22 Nov): the server prices delivery (AED 10 gross) into the hold when these are sent. */
   deliveryMode?: string | null;
   deliveryAddressId?: Guid | null;
+  /** Porter quote binding (pricing handoff v1.1): the quote and vehicle the buyer saw. */
+  deliveryQuoteId?: Guid | null;
+  selectedVehicleType?: string | null;
+  selectedVehicleId?: number | null;
   /** null for an individual (B2C) buyer; the cart's authorised company for B2B. */
   purchasingOrganizationId: Guid | null;
   checkoutCorrelationId?: string | null;

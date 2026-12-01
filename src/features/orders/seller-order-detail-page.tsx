@@ -9,6 +9,7 @@ import { DetailSkeleton } from "./order-detail-page";
 import { OrderNotFound } from "./order-unavailable";
 import { SellerOrderError } from "./seller-order-error";
 import { SellerDecision } from "./seller-decision";
+import { SellerCancelOrder } from "./seller-cancel";
 import { SellerEvidenceAndClaims, SellerFulfilment } from "./seller-fulfilment";
 import { ORDER_API } from "@/lib/orders/order-api";
 import { SellerSubOrderImpact } from "@/features/sustainability/impact-report";
@@ -41,6 +42,7 @@ export default function SellerOrderDetailPage() {
               <>
                 <SellerDecision sellerId={seller.sellerId} sub={q.data} />
                 {ORDER_API.sellerFulfilmentActions && <SellerFulfilment sellerId={seller.sellerId} sub={q.data} />}
+                <SellerCancelOrder sellerId={seller.sellerId} sub={q.data} />
               </>
             }
           >

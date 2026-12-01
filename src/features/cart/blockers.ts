@@ -30,6 +30,17 @@ export const BLOCKER_TEXT: Record<string, string> = {
   FREIGHT_DELIVERY_ADDRESS_MISSING: "Your delivery address is incomplete. Edit it under Delivery (street, area, emirate and map pin).",
   FREIGHT_SHIPMENT_DATA_MISSING: "Some items are missing size or weight details, so delivery can't be priced yet. Contact StockOut support.",
   FREIGHT_PRICING_CONFIGURATION_INVALID: "Freight pricing is unavailable right now. Please try again later.",
+  // Porter (pricing handoff v1.1/v1.2).
+  FREIGHT_LOCATION_RESTRICTED: "Delivery isn't available to this address yet: StockOut delivers in Dubai and Sharjah for now. Choose an address there, or contact StockOut support.",
+  FREIGHT_VEHICLE_SELECTION_REQUIRED: "Choose a delivery vehicle under Delivery.",
+  FREIGHT_VEHICLE_UNAVAILABLE: "That vehicle isn't available for this route right now. Choose another one under Delivery.",
+  FREIGHT_VEHICLE_UNSUITABLE: "That vehicle is too small for your items. Choose a bigger one under Delivery.",
+  FREIGHT_VEHICLE_UNSUPPORTED: "Choose one of the vehicles listed under Delivery.",
+  FREIGHT_VEHICLE_SUITABILITY_UNVERIFIED: "We can't yet confirm a vehicle big enough for your items. Contact StockOut support to arrange delivery.",
+  FREIGHT_CUSTOMER_CONTACT_INVALID: "Your delivery address needs a contact name and a UAE mobile number (05X XXX XXXX). Edit it under Delivery.",
+  FREIGHT_PROVIDER_RATE_LIMITED: "Delivery pricing is busy. Please try again in a few seconds.",
+  FREIGHT_PROVIDER_REQUEST_INVALID: "The delivery company couldn't price this address. Check the address and map pin under Delivery.",
+  FREIGHT_CURRENCY_UNSUPPORTED: "Delivery can only be priced in AED.",
   COM_DEL_MIXED_MODES_UNSUPPORTED: "All sellers in one order must use the same delivery option. Choose one delivery option for the whole order.",
   FREIGHT_MULTI_SELLER_ALLOCATION_UNAPPROVED: "Orders from more than one seller can't be delivered together yet. Order from one seller at a time.",
   // BE-12: a temporary outage of the company check. Never a reason to re-verify identity.

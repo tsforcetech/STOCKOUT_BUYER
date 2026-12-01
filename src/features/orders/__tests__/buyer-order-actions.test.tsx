@@ -118,3 +118,33 @@ describe("buyer order changes before dispatch (OJ-04 / OJ-05)", () => {
     expect(within(box).queryByText(/refunded/i)).not.toBeInTheDocument();
   });
 });
+
+describe("cancellation preview (delivery-cancellation handoff 30 Nov)", () => {
+  const preview = (over: Record<string, unknown> = {}) => ({
+    isEligible: true, ineligibilityCode: null, ineligibilityMessage: null, orderId: O1, orderNumber: "SO-10000009", currency: "AED", actorType: "BUYER", scope: "FULL_ORDER",
+    orderStatus: "CONFIRMED", paymentStatus: "CAPTURED", isCompleteOrderCancellation: true, totalRefundableItemAmount: 210, totalRefundableDeliveryAmount: 0, totalRetainedDeliveryAmount: 78.52,
+    totalRefundEntitlement: 210, remainingOrderValue: 0, totalSellerDeliveryLiabilityAmount: null, recommendedPaymentAction: "PostCaptureRefund", refundProcessingStatus: "REFUND_PENDING_APPROVAL",
+    cutoffPolicyStatus: "PROPOSED_PHYSICAL_COLLECTION_CUTOFF", shipments: [], ...over,
+  });
+
+  it("shows the server's refund, the delivery kept after collection, and that it isn't refunded yet", async () => {
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${O1}/cancellation-preview`, respond: () => ({ body: preview() }) }]);
+    at(order());
+    await userEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    const dlg = await screen.findByRole("alertdialog");
+    const money = await within(dlg).findByRole("region", { name: "What happens to the money" });
+    expect(within(money).getByText("Delivery kept (goods already collected)").nextSibling).toHaveTextContent("78.52");
+    expect(within(money).getByText("You get back").nextSibling).toHaveTextContent("210.00");
+    expect(within(money).getByText(/StockOut reviews the refund/)).toBeInTheDocument();
+    expect(within(dlg).queryByText(/Nothing was charged/)).toBeNull();
+  });
+
+  it("ambiguous delivery evidence: manual finance review, no amount", async () => {
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${O1}/cancellation-preview`, respond: () => ({ body: preview({ recommendedPaymentAction: "ManualReview", refundProcessingStatus: "PENDING_RECONCILIATION" }) }) }]);
+    at(order());
+    await userEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    const dlg = await screen.findByRole("alertdialog");
+    expect(await within(dlg).findByText(/finance team will review the refund by hand/)).toBeInTheDocument();
+    expect(within(dlg).queryByText("You get back")).toBeNull();
+  });
+});

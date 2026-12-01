@@ -185,6 +185,12 @@ export interface SellerSubOrderPreviewDto {
   groupSubtotal: number;
   groupVatAmount: number;
   groupTotal: number;
+  /** Per-seller shipment delivery (PER_SHIPMENT pricing, handoff v1.2). */
+  deliveryMode?: string | null;
+  selectedVehicleType?: string | null;
+  selectedVehicleId?: number | null;
+  deliveryFeeSubtotal?: number;
+  deliveryVatAmount?: number;
   lines: OrderLinePreviewDto[];
 }
 
@@ -222,8 +228,34 @@ export interface CheckoutValidationResult {
   quoteTimestampUtc?: string | null;
   /** The quote must be refreshed after this moment (FREIGHT_QUOTE_EXPIRED). */
   quoteExpiresAtUtc?: string | null;
+  /** Porter (pricing handoff v1.1/v1.2): the STOCKOUT quote to send with the card authorisation. */
+  deliveryQuoteId?: Guid | null;
+  selectedVehicleType?: string | null;
+  selectedVehicleId?: number | null;
+  /** Vehicles Porter offers for this route; the buyer picks one when FREIGHT_VEHICLE_SELECTION_REQUIRED. */
+  availableVehicleOptions?: DeliveryVehicleOptionDto[];
   sellerSubOrders: SellerSubOrderPreviewDto[];
   blockers: CheckoutBlockerDto[];
   /** base64 8-byte cart rowversion */
   cartRowVersion: string;
+}
+
+/** C# DeliveryVehicleOptionDto (Porter: "2 Wheeler" = 1, "Car" = 2, "Pickup 1Ton" = 3). */
+export interface DeliveryVehicleOptionDto {
+  vehicleType: string;
+  vehicleId: number;
+  etaMinutes: number | null;
+  etaUnit: string | null;
+  /** Gross, VAT included: what the buyer pays for delivery with this vehicle. */
+  customerDeliveryCharge: number;
+  deliveryFeeSubtotal: number;
+  deliveryVatAmount: number;
+  currency: string;
+  /** Porter returned this vehicle for the route. */
+  isAvailableFromProvider: boolean;
+  /** SUITABLE | UNSUITABLE | INSUFFICIENT_SHIPMENT_DATA | UNVERIFIED_LIMITS_UNCONFIGURED */
+  suitabilityStatus: string;
+  /** Only eligible vehicles can be chosen; a buyer choice never overrides this. */
+  isEligible: boolean;
+  ineligibilityReason: string | null;
 }

@@ -26,3 +26,34 @@ describe("checkout delivery price (delivery pricing handoff 30 Nov)", () => {
     expect(screen.queryByText(/Delivery price held until/)).toBeNull();
   });
 });
+
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
+import { VehiclePicker, deliveryGross } from "../checkout-page";
+
+const opt = (vehicleType: string, vehicleId: number, price: number, isEligible: boolean, suitabilityStatus = isEligible ? "SUITABLE" : "UNVERIFIED_LIMITS_UNCONFIGURED") => ({
+  vehicleType, vehicleId, etaMinutes: 9, etaUnit: "mins", customerDeliveryCharge: price, deliveryFeeSubtotal: price / 1.05, deliveryVatAmount: price - price / 1.05, currency: "AED",
+  isAvailableFromProvider: true, suitabilityStatus, isEligible, ineligibilityReason: isEligible ? null : "limits unconfigured",
+});
+
+describe("Porter vehicle choice (pricing handoff v1.1/v1.2)", () => {
+  it("lists vehicles with the server's price; unchecked ones can't be chosen", async () => {
+    const onSelect = vi.fn();
+    renderWithApp([{ path: "/", element: <VehiclePicker options={[opt("Car", 2, 43, true), opt("Pickup 1Ton", 3, 78.52, false)]} selectedId={null} currency="AED" onSelect={onSelect} /> }], "/");
+    expect(screen.getByText("78.52", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Pickup 1Ton/ })).toBeDisabled();
+    expect(screen.getByText("Not yet checked for these items")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /Car/ }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ vehicleType: "Car", vehicleId: 2 }));
+  });
+
+  it("says so when no vehicle is confirmed big enough", () => {
+    renderWithApp([{ path: "/", element: <VehiclePicker options={[opt("Car", 2, 43, false)]} selectedId={null} currency="AED" onSelect={() => {}} /> }], "/");
+    expect(screen.getByRole("alert")).toHaveTextContent(/Contact StockOut support/);
+  });
+
+  it("a zero customerDeliveryCharge (field present, no quote) falls back to fee + VAT", () => {
+    expect(deliveryGross({ ...base, customerDeliveryCharge: 0, deliveryFeeSubtotal: 9.52, deliveryVatAmount: 0.48 } as CheckoutValidationResult)).toBeCloseTo(10);
+    expect(deliveryGross({ ...base, customerDeliveryCharge: 78.52, deliveryFeeSubtotal: 74.78, deliveryVatAmount: 3.74 } as CheckoutValidationResult)).toBe(78.52);
+  });
+});

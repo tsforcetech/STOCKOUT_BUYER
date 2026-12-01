@@ -166,6 +166,9 @@ export function PaymentStep({
           idempotencyKey: key.idempotencyKey,
           // Freight (handoff 22 Nov): the hold includes the server-priced delivery for this address.
           ...(deliveryAddressId ? { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId } : {}),
+          // Porter quote binding (pricing handoff v1.1): the quote and vehicle the buyer saw, when the server gave one.
+          ...(readiness?.deliveryQuoteId ? { deliveryQuoteId: readiness.deliveryQuoteId } : {}),
+          ...(readiness?.selectedVehicleType && readiness.selectedVehicleId != null ? { selectedVehicleType: readiness.selectedVehicleType, selectedVehicleId: readiness.selectedVehicleId } : {}),
         },
         cartVersion,
         key.idempotencyKey,

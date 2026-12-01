@@ -1,5 +1,6 @@
 import { http } from "@/lib/api/client";
 import type { MarketplaceOrderDto, OrderReconciliationSummaryDto } from "@/api/types/orders";
+import type { CancellationPreviewDto } from "@/api/types/cancellation";
 
 /**
  * Buyer order changes before dispatch (BuyerOrdersController, OJ-04 / OJ-05, live 27 Nov 2026). Each call carries the
@@ -41,6 +42,10 @@ interface CancelBody {
 }
 
 export const buyerOrderActions = {
+  /** What the buyer would get back (server-calculated, delivery-cancellation handoff 30 Nov). Read-only. */
+  cancelPreview: (orderId: string, signal?: AbortSignal) => http.get<CancellationPreviewDto>(`${base(orderId)}/cancellation-preview`, { signal }),
+  cancelPartPreview: (orderId: string, subOrderId: string, signal?: AbortSignal) =>
+    http.get<CancellationPreviewDto>(`${base(orderId)}/suborders/${seg(subOrderId)}/cancellation-preview`, { signal }),
   cancelOrder: (orderId: string, body: CancelBody) => http.post<BuyerCancelResponse>(`${base(orderId)}/cancel`, body),
   cancelSubOrder: (orderId: string, subOrderId: string, body: CancelBody) => http.post<BuyerCancelResponse>(`${base(orderId)}/suborders/${seg(subOrderId)}/cancel`, body),
   /** The address change wants the order version in If-Match (the body field alone is not read first). */
