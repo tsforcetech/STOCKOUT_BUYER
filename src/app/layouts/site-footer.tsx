@@ -58,6 +58,7 @@ export function SiteFooter() {
     {
       title: "Legal",
       links: [
+        ["About StockOut", "/about"],
         ["Terms of use", policyPath("STK-POL-WEB-001")],
         ["Privacy policy", policyPath("STK-POL-PRV-001")],
         ["Cookie policy", policyPath("STK-POL-CKE-001")],

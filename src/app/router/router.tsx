@@ -39,6 +39,7 @@ export const routes: RouteObject[] = [
           { path: "c/:landingSlug", lazy: page(() => import("@/features/search/category-landing-page")) },
           { path: "listings/:listingId", lazy: page(() => import("@/features/listings/listing-detail-page")) },
           { path: "sell", lazy: page(() => import("@/features/sell/sell-page")) },
+          { path: "about", lazy: page(() => import("@/features/about/about-page")) },
           { path: "cart", lazy: page(() => import("@/features/cart/cart-page")) },
           { path: "saved", lazy: page(() => import("@/features/favorites/saved-page")) },
           { path: "legal", lazy: page(() => import("@/features/legal/legal-hub-page")) },

@@ -1,7 +1,7 @@
 import { SITE_NAME, SITE_URL, absoluteUrl } from "./site";
 
 /** Spellings people use for the brand (Google site name and knowledge panel). */
-export const BRAND_ALIASES = ["Stockoutme", "Stockoutme.com", "StockOut ME", "Stock Out"];
+export const BRAND_ALIASES = ["Stockout", "Stockoutme", "Stockoutme.com", "StockOut ME", "Stock Out", "StockOut UAE", "StockOut Dubai"];
 /** Official profiles, so search engines connect them to the site. */
 export const BRAND_PROFILES = ["https://www.linkedin.com/company/stockout-me", "https://www.instagram.com/stockout.me/"];
 

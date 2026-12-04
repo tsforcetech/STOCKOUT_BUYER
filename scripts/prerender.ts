@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isTestListing, listingSeo, type ListingSeoSource } from "../src/lib/seo/listing-seo";
 import { landingCopy } from "../src/lib/seo/landing-copy";
-import { EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_SECTIONS, HOME_TITLE, SEO_KEYWORDS } from "../src/lib/seo/home-copy";
+import { ABOUT_DESCRIPTION, ABOUT_SECTIONS, ABOUT_TITLE, EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_SECTIONS, HOME_TITLE, SEO_KEYWORDS } from "../src/lib/seo/home-copy";
 import { EMIRATES, SEO_INDEXING, SEO_MODE, SITE_PAGE_PATHS, SITE_URL, absoluteUrl, categoryPath, isCategoryPage, listingPath, pathIndexable } from "../src/lib/seo/site";
 import { breadcrumbLd, organizationLd, websiteLd } from "../src/lib/seo/schema";
 import type { SeoInput } from "../src/lib/seo/use-seo";
@@ -270,7 +270,6 @@ async function main() {
 
   // StockOut's own pages get real text, canonical and robots in the first HTML (crawlers don't wait for the app).
   // index.html is also the app fallback for other routes; the app sets their own tags when it starts.
-  const brand = "StockOut (Stockoutme)";
   fs.writeFileSync(
     indexFile,
     page(
@@ -286,11 +285,23 @@ async function main() {
         ],
       },
       shell(
-        `<h1>${esc(HOME_H1)} – ${brand}</h1>` +
+        `<h1>${esc(HOME_H1)} (stockoutme.com)</h1>` +
           `<p>StockOut (stockoutme.com) is a B2B marketplace in Dubai where contractors, MEP and fit-out companies and material merchants buy and sell surplus stock, excess inventory and leftover construction materials. Every seller is verified; buyers pay by card and StockOut delivers by freight across all seven emirates.</p>` +
           HOME_SECTIONS.map((x) => `<h2>${esc(x.heading)}</h2><p>${esc(x.body)}</p>`).join("") +
-          `<ul>${EMIRATE_LINKS.map((e) => `<li><a href="${esc(categoryPath(null, e))}">Surplus stock in ${esc(e)}</a></li>`).join("")}<li><a href="/categories">Browse surplus materials by category</a></li><li><a href="/sell">Sell your surplus stock on StockOut</a></li><li><a href="/legal">Policies and terms</a></li></ul>` +
+          `<ul>${EMIRATE_LINKS.map((e) => `<li><a href="${esc(categoryPath(null, e))}">Surplus stock in ${esc(e)}</a></li>`).join("")}<li><a href="/categories">Browse surplus materials by category</a></li><li><a href="/about">About StockOut</a></li><li><a href="/sell">Sell your surplus stock on StockOut</a></li><li><a href="/legal">Policies and terms</a></li></ul>` +
           `<h2>Questions about surplus stock</h2>${HOME_FAQ.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join("")}`,
+      ),
+    ),
+  );
+  write(
+    "/about",
+    page(
+      template,
+      { title: ABOUT_TITLE, description: ABOUT_DESCRIPTION, path: "/about", jsonLd: [organizationLd(), websiteLd()] },
+      shell(
+        `<h1>About StockOut</h1><p>${esc(ABOUT_DESCRIPTION)}</p>` +
+          ABOUT_SECTIONS.map((x) => `<h2>${esc(x.heading)}</h2><p>${esc(x.body)}</p>`).join("") +
+          `<p><a href="/">StockOut home</a> · <a href="/sell">Sell on StockOut</a> · <a href="mailto:info@stockoutme.com">info@stockoutme.com</a></p>`,
       ),
     ),
   );

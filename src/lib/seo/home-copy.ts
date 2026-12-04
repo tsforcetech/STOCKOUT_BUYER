@@ -4,6 +4,10 @@
  * Google ranks on visible text, titles, headings and links; the meta keywords tag is only a hint for other engines.
  */
 export const SEO_KEYWORDS = [
+  "StockOut",
+  "StockOut UAE",
+  "StockOut Dubai",
+  "stockoutme",
   "surplus stock UAE",
   "surplus stock Dubai",
   "surplus stock Abu Dhabi",
@@ -27,12 +31,13 @@ export const SEO_KEYWORDS = [
   "Stockoutme",
 ] as const;
 
-export const HOME_TITLE = "Surplus Stock UAE – Buy & Sell Excess Inventory | StockOut (Stockoutme)";
+/** Brand first: people who type "StockOut" must find the site (owner, 4 Dec), then the category words. */
+export const HOME_TITLE = "StockOut – Surplus Stock Marketplace UAE | Buy & Sell Excess Inventory";
 
 export const HOME_DESCRIPTION =
-  "Surplus stock in the UAE: buy and sell excess inventory, clearance and leftover construction materials (pipes, cables, steel, tiles, MEP) from verified sellers in Dubai, Abu Dhabi and Sharjah, delivered across all 7 emirates.";
+  "StockOut (stockoutme.com) is the UAE surplus stock marketplace: buy and sell excess inventory, clearance and leftover construction materials (pipes, cables, steel, tiles, MEP) from verified sellers in Dubai, Abu Dhabi and Sharjah, delivered across all 7 emirates.";
 
-export const HOME_H1 = "Surplus stock marketplace in the UAE";
+export const HOME_H1 = "StockOut – surplus stock marketplace in the UAE";
 
 /** Visible "about" text on the home page: one heading per search intent. */
 export const HOME_SECTIONS: Array<{ heading: string; body: string }> = [
@@ -74,3 +79,26 @@ export const HOME_FAQ: Array<{ q: string; a: string }> = [
 ];
 
 export const EMIRATE_LINKS = ["Dubai", "Abu Dhabi", "Sharjah", "Ajman"] as const;
+
+/** /about: the page Google usually shows for a brand search. Facts only (no founding dates or numbers we can't back). */
+export const ABOUT_TITLE = "About StockOut – UAE Surplus Stock Marketplace (stockoutme.com)";
+export const ABOUT_DESCRIPTION =
+  "StockOut (stockoutme.com) is a Dubai-based B2B marketplace where verified UAE businesses buy and sell surplus stock, excess inventory and unused construction and MEP materials.";
+export const ABOUT_SECTIONS: Array<{ heading: string; body: string }> = [
+  {
+    heading: "What is StockOut?",
+    body: "StockOut is an online marketplace for surplus stock in the United Arab Emirates, at www.stockoutme.com. Contractors, MEP and fit-out companies, distributors and material merchants list materials they no longer need, and other businesses buy them below market price.",
+  },
+  {
+    heading: "How StockOut works",
+    body: "Every seller is verified before they can sell. Buyers order online and pay by card; the card is only charged for what sellers confirm. StockOut arranges delivery to the buyer's site, and buyers check the goods on arrival.",
+  },
+  {
+    heading: "Why surplus stock",
+    body: "Unused materials from finished projects tie up money and warehouse space, and too often end up in landfill. StockOut gives them a second buyer, which saves money and keeps usable materials in use.",
+  },
+  {
+    heading: "Contact StockOut",
+    body: "StockOut is based in Dubai, United Arab Emirates. Email info@stockoutme.com, or find us on LinkedIn and Instagram as StockOut.",
+  },
+];

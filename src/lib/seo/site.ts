@@ -21,7 +21,7 @@ export const SEO_MODE: "off" | "site" | "on" = (() => {
 export const SEO_INDEXING = SEO_MODE === "on";
 
 /** StockOut's own pages, indexed from "site" mode on. */
-export const SITE_PAGE_PATHS = ["/", "/sell", "/legal"];
+export const SITE_PAGE_PATHS = ["/", "/about", "/sell", "/legal"];
 export const isSitePage = (path: string) => {
   const p = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   return SITE_PAGE_PATHS.includes(p) || p.startsWith("/legal/");
