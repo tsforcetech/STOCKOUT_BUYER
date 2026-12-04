@@ -12,6 +12,7 @@ import { ORDER_STEPS, buyerOrderHeadline, buyerStep, stepIndex, claimStatus, ful
 import { ORDER_API } from "@/lib/orders/order-api";
 import { BuyerAcceptance } from "../buyer-acceptance";
 import { CancelOrderCard, CancelSellerPart, DeliveryAddressCard, ReconciliationNotice } from "../buyer-order-actions";
+import { BuyerShipmentTracking, SellerShipmentTracking } from "../shipment-tracking";
 import { SellerDecision } from "../seller-decision";
 import { BuyerOrderImpact } from "@/features/sustainability/impact-report";
 
@@ -230,6 +231,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
                   <CancelSellerPart order={order} sub={s} />
                 </div>
               </div>
+              <BuyerShipmentTracking booking={s.buyerDeliveryBooking} />
               {ORDER_API.buyerAcceptance && <BuyerAcceptance orderId={order.orderId} sub={s} />}
             </section>
           );
@@ -392,6 +394,7 @@ export function SellerSubOrderDetail({ sub, actions, children }: { sub: SellerSu
         )}
       </aside>
       <div className="min-w-0 space-y-4 lg:col-start-1">
+        <SellerShipmentTracking booking={sub.sellerDeliveryBooking} />
         <section className="overflow-hidden rounded-2xl border border-border bg-surface" aria-label="Items">
           <Lines items={sub.items} />
           <div className="border-t border-border px-4 py-3">

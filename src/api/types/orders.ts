@@ -85,6 +85,9 @@ export interface SellerSubOrderDto {
   escalatedAtUtc?: IsoDateTime | null;
   items: OrderLineSnapshotDto[];
   statusHistory: OrderStatusHistoryDto[];
+  /** Porter booking for this shipment (booking/tracking handoffs, 1 Dec). Buyer view on the buyer API, seller view on the seller API. */
+  buyerDeliveryBooking?: BuyerShipmentBookingDto | null;
+  sellerDeliveryBooking?: SellerShipmentBookingDto | null;
 }
 
 /**
@@ -258,4 +261,58 @@ export interface DeliveryVehicleOptionDto {
   /** Only eligible vehicles can be chosen; a buyer choice never overrides this. */
   isEligible: boolean;
   ineligibilityReason: string | null;
+}
+
+/** BookingStatus (PORTER-BOOKING-01). */
+export type ShipmentBookingStatus =
+  | "NOT_REQUIRED" | "ELIGIBILITY_PENDING" | "READY_FOR_BOOKING" | "QUEUED" | "PROCESSING" | "IN_FLIGHT" | "CONFIRMED" | "RETRY_SCHEDULED"
+  | "OUTCOME_UNCERTAIN" | "FAILED" | "BLOCKED_CONFIGURATION" | "BLOCKED_MISSING_DATA" | "CANCELLATION_PENDING" | "CANCELLED";
+
+/** C# BuyerShipmentBookingDto: no CRN, provider fare or raw errors. */
+export interface BuyerShipmentBookingDto {
+  bookingId: Guid;
+  subOrderId: Guid;
+  bookingStatus: ShipmentBookingStatus | string;
+  providerName: string | null;
+  /** open | accepted | live | ended | cancelled */
+  providerStatus: string | null;
+  selectedVehicleType: string | null;
+  driverAssigned: boolean;
+  driverName: string | null;
+  estimatedPickupTimeUtc: string | null;
+  physicalCollectionAtUtc: string | null;
+  deliveryCompletedAtUtc: string | null;
+  trackingFreshnessAtUtc: string | null;
+  /** Only when bookingStatus is CONFIRMED. */
+  trackingUrl: string | null;
+  customerDeliveryCharge: number | null;
+  bookingConfirmedAtUtc: string | null;
+  /** DELIVERY_BOOKING_ATTENTION_REQUIRED when the booking needs StockOut's attention. */
+  issueCode: string | null;
+  issueMessage: string | null;
+  nextActionHint: string | null;
+}
+
+/** C# SellerShipmentBookingDto: the seller's own shipment only. */
+export interface SellerShipmentBookingDto {
+  bookingId: Guid;
+  subOrderId: Guid;
+  bookingStatus: ShipmentBookingStatus | string;
+  providerName: string | null;
+  providerStatus: string | null;
+  carrierReferenceNumber: string | null;
+  selectedVehicleType: string | null;
+  selectedVehicleId: number | null;
+  driverAssigned: boolean;
+  driverName: string | null;
+  driverVehicleNumber: string | null;
+  estimatedPickupTimeUtc: string | null;
+  physicalCollectionAtUtc: string | null;
+  deliveryCompletedAtUtc: string | null;
+  bookingConfirmedAtUtc: string | null;
+  collectionAddressSummary: string | null;
+  collectionInstructions: string | null;
+  carrierCancellationStatus: string | null;
+  issueCode: string | null;
+  issueMessage: string | null;
 }
