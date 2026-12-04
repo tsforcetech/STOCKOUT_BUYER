@@ -167,13 +167,14 @@ describe("seller verification steps", () => {
     expect(added[1]).toMatchObject({ documentType: "TRADE_LICENSE_SIGNATORY_PROOF", fileAssetId: "f-licence", documentNumber: "CN-1" });
   });
 
-  it("asks for a power of attorney only when the signatory isn't on the licence", async () => {
+  it("offers an optional MOA / power of attorney only when the signatory isn't on the licence (owner, 4 Dec)", async () => {
     setup({ seller: seller(), docs: [doc("TRADE_LICENSE")] });
     const user = userEvent.setup();
     renderWithApp(routes, "/seller/verify?step=signatory");
     await screen.findByRole("heading", { name: "Authorised signatory" });
     await user.click(screen.getByRole("radio", { name: /^No/ }));
-    expect(screen.getByText("Proof of authority (required)")).toBeInTheDocument();
+    expect(screen.getByText("Proof of authority (optional)")).toBeInTheDocument();
+    expect([...document.querySelectorAll('select[name="authorityType"] option')].map((o) => o.textContent)).toContain("Memorandum of association (MOA)");
     expect(document.querySelector('select[name="authorityType"]')).toHaveValue("SIGNATORY_POA");
   });
 

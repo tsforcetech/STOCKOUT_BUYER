@@ -69,13 +69,15 @@ export function KycChecklist({
   );
 }
 
-type RowState = "missing" | "rejected" | "uploaded" | "verified" | "done" | "profile";
+type RowState = "missing" | "rejected" | "uploaded" | "verified" | "done" | "profile" | "optional";
 
 function rowState(r: CategoryStatus): RowState {
   if (r.verified) return "verified";
   if (r.profileFix) return "profile";
   if (r.rejected) return "rejected";
   if (r.missing) return "missing";
+  // An optional row with nothing on file isn't "uploaded": it's just optional.
+  if (r.optional && r.docs.length === 0) return "optional";
   return "uploaded";
 }
 
@@ -100,6 +102,8 @@ function StateBadge({ state }: { state: RowState }) {
       return <Badge tone="warning">Uploaded · confirm in profile</Badge>;
     case "missing":
       return <Badge tone="neutral">Missing</Badge>;
+    case "optional":
+      return <Badge tone="neutral">Optional</Badge>;
     default:
       return null;
   }

@@ -115,6 +115,8 @@ export interface CategoryStatus {
   rejected: boolean;
   /** A generic VAT document the reviewer still has to classify. */
   needsClassification?: boolean;
+  /** Not mandatory for registration (owner decision 4 Dec 2026: signatory authority / MOA). */
+  optional?: boolean;
   /** Files are uploaded but only count after this change in the business profile (not another upload). */
   profileFix?: string;
 }
@@ -152,8 +154,9 @@ export function kycChecklist(seller: MarketplaceSellerDto, docs: SellerDocumentR
     },
     {
       key: "SIGNATORY_AUTHORITY",
-      title: "Signatory authority",
-      hint: "Power of attorney, MOA or board resolution showing they can act for the company.",
+      title: "Signatory authority (optional)",
+      hint: "Optional: MOA, power of attorney or board resolution showing they can act for the company.",
+      optional: true,
       missing: missing.has("SIGNATORY_AUTHORITY_PROOF") || (sigMissing && !live.some((d) => categoryOf(d.documentType) === "SIGNATORY" && signatoryParts(d).authority)),
       ...summarise(sig.filter((d) => signatoryParts(d).authority)),
     },

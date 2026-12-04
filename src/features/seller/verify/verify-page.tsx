@@ -519,7 +519,8 @@ function SignatoryStep({ seller, docs, onDone, onBack }: StepProps) {
   const onSubmit = form.handleSubmit(async (v) => {
     const next = {
       id: fileError(idFile, idDoc, "Upload the signatory's Emirates ID or passport."),
-      auth: v.onLicence === "no" ? fileError(authFile, ownAuthority, "Upload the power of attorney or board resolution.") : null,
+      // Owner decision 4 Dec 2026: proof of authority (MOA, power of attorney, board resolution) is optional.
+      auth: null,
       licence: v.onLicence === "yes" && !licence ? "Upload the trade licence in step 1 first." : null,
     };
     setErrs(next);
@@ -582,7 +583,7 @@ function SignatoryStep({ seller, docs, onDone, onBack }: StepProps) {
           {(
             [
               ["yes", "Yes", "No extra document needed: the trade licence shows they can act for the company."],
-              ["no", "No", "Upload a power of attorney or board resolution."],
+              ["no", "No", "Optional: add an MOA, power of attorney or board resolution if you have one."],
             ] as const
           ).map(([value, title, desc]) => (
             <label key={value} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-[:checked]:border-ink has-[:checked]:bg-surface-muted">
@@ -609,7 +610,7 @@ function SignatoryStep({ seller, docs, onDone, onBack }: StepProps) {
             </NativeSelect>
           </FormField>
           <div className="sm:col-span-2">
-            <FileSlot id="authorityFile" label="Proof of authority (required)" existing={ownAuthority} file={authFile} onFile={(f) => (setAuthFile(f), setErrs((x) => ({ ...x, auth: null })))} error={errs.auth} disabled={save.saving} />
+            <FileSlot id="authorityFile" label="Proof of authority (optional)" hint="MOA, power of attorney or board resolution. You can skip this." existing={ownAuthority} file={authFile} onFile={(f) => (setAuthFile(f), setErrs((x) => ({ ...x, auth: null })))} error={errs.auth} disabled={save.saving} />
           </div>
         </div>
       )}
