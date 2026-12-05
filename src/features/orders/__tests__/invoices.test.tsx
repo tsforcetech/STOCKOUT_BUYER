@@ -34,11 +34,11 @@ describe("buyer order invoices (INVOICE-01-FINAL)", () => {
     await waitFor(() => expect(calls.find((c) => c.url.pathname.endsWith("/1/pdf"))?.url.searchParams.get("inline")).toBe("true"));
   });
 
-  it("shows nothing before any invoice exists", async () => {
-    const { calls } = mockFetch([]);
-    const { container } = renderWithApp([{ path: "/", element: <BuyerOrderInvoices orderId={ORD} /> }], "/");
-    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(container.querySelector('[aria-label="Invoices"]')).toBeNull());
+  it("shows the section with an empty state when the order has no invoices", async () => {
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORD}/invoices`, respond: () => ({ body: { orderId: ORD, documents: [], pendingObligations: [] } }) }]);
+    renderWithApp([{ path: "/", element: <BuyerOrderInvoices orderId={ORD} /> }], "/");
+    expect(await screen.findByText(/No invoices for this order/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Invoices" })).toBeInTheDocument();
   });
 });
 

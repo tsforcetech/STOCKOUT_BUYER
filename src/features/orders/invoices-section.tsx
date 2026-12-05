@@ -129,15 +129,14 @@ export function BuyerOrderInvoices({ orderId }: { orderId: string }) {
     retry: (n, e) => !(isApiError(e) && e.status >= 400 && e.status < 500) && n < 1,
   });
   if (q.isLoading) return <Skeleton className="h-24 w-full rounded-2xl" />;
-  if (q.error && nothingYet(q.error)) return null;
+  const failed = q.error && !nothingYet(q.error);
   const docs = q.data?.documents ?? [];
   const pending = q.data?.pendingObligations ?? [];
-  if (!q.error && !docs.length && !pending.length) return null;
   return (
     <section className="rounded-2xl border border-border bg-surface p-4" aria-label="Invoices">
       <h2 className="font-heading text-lg font-bold text-foreground">Invoices</h2>
       <p className="mt-1 text-xs text-muted-foreground">Each seller invoices its own materials; StockOut invoices the delivery.</p>
-      {q.error ? (
+      {failed ? (
         <p className="mt-2 text-sm text-muted-foreground">
           We couldn&apos;t load your invoices.{" "}
           <button type="button" className="underline underline-offset-4" onClick={() => void q.refetch()}>
@@ -146,7 +145,11 @@ export function BuyerOrderInvoices({ orderId }: { orderId: string }) {
         </p>
       ) : (
         <>
-          {docs.length > 0 && <InvoiceList docs={docs} pdf={(d, inline) => invoicesService.buyerPdf(d.invoiceId, inline)} />}
+          {docs.length > 0 ? (
+            <InvoiceList docs={docs} pdf={(d, inline) => invoicesService.buyerPdf(d.invoiceId, inline)} />
+          ) : (
+            !pending.length && <p className="mt-2 text-sm text-muted-foreground">No invoices for this order. Invoices are issued once your card is charged; orders placed before invoicing started don&apos;t have them.</p>
+          )}
           {pending.some((p) => !p.issuedDocumentId) && (
             <p className="mt-2 flex gap-1.5 text-xs text-muted-foreground">
               <WarningIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden /> More invoices for this order are being prepared and will appear here.
@@ -170,8 +173,8 @@ export function SellerOrderInvoices({ sellerId, subOrderId }: { sellerId: string
     queryFn: ({ signal }) => invoicesService.sellerStatement(sellerId, subOrderId, signal),
     retry: false,
   });
+  if (q.isLoading) return <Skeleton className="h-24 w-full rounded-2xl" />;
   const docs = q.data ?? [];
-  if (!docs.length && !st.data) return null;
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-surface p-4" aria-label="Invoices and payout statement">
       <div>
@@ -179,7 +182,7 @@ export function SellerOrderInvoices({ sellerId, subOrderId }: { sellerId: string
         {docs.length ? (
           <InvoiceList docs={docs} pdf={(d, inline) => invoicesService.sellerPdf(sellerId, d.invoiceId, inline)} />
         ) : (
-          <p className="mt-1 text-sm text-muted-foreground">No invoices yet. They&apos;re issued once the order is paid.</p>
+          <p className="mt-1 text-sm text-muted-foreground">No invoices for this order. Invoices are issued once the buyer's card is charged; orders placed before invoicing started don&apos;t have them.</p>
         )}
       </div>
       {st.data && <SettlementStatement s={st.data} />}
