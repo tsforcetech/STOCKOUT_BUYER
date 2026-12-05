@@ -13,6 +13,7 @@ import { ORDER_API } from "@/lib/orders/order-api";
 import { BuyerAcceptance } from "../buyer-acceptance";
 import { CancelOrderCard, CancelSellerPart, DeliveryAddressCard, ReconciliationNotice } from "../buyer-order-actions";
 import { BuyerShipmentTracking, SellerShipmentTracking } from "../shipment-tracking";
+import { BuyerOrderInvoices } from "../invoices-section";
 import { SellerDecision } from "../seller-decision";
 import { BuyerOrderImpact } from "@/features/sustainability/impact-report";
 
@@ -260,6 +261,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
         <CancelOrderCard order={order} />
       </aside>
       <div className="min-w-0 space-y-4 lg:col-start-1">
+        <BuyerOrderInvoices orderId={order.orderId} />
         {ORDER_API.sustainabilityReports && <BuyerOrderImpact orderId={order.orderId} />}
         <History history={order.statusHistory} who="buyer" />
       </div>

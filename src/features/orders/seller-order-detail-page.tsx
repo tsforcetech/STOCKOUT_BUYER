@@ -10,6 +10,7 @@ import { OrderNotFound } from "./order-unavailable";
 import { SellerOrderError } from "./seller-order-error";
 import { SellerDecision } from "./seller-decision";
 import { SellerCancelOrder } from "./seller-cancel";
+import { SellerOrderInvoices } from "./invoices-section";
 import { SellerEvidenceAndClaims, SellerFulfilment } from "./seller-fulfilment";
 import { ORDER_API } from "@/lib/orders/order-api";
 import { SellerSubOrderImpact } from "@/features/sustainability/impact-report";
@@ -46,6 +47,7 @@ export default function SellerOrderDetailPage() {
               </>
             }
           >
+            <SellerOrderInvoices sellerId={seller.sellerId} subOrderId={q.data.subOrderId} />
             {ORDER_API.sellerFulfilmentActions && <SellerEvidenceAndClaims sellerId={seller.sellerId} subOrderId={q.data.subOrderId} />}
             {ORDER_API.sustainabilityReports && <SellerSubOrderImpact sellerId={seller.sellerId} subOrderId={q.data.subOrderId} />}
           </SellerSubOrderDetail>
