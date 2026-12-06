@@ -30,6 +30,7 @@ import type { PaymentAuthorizationStatusResponse } from "@/api/types/payment-pre
 import { ORDER_API } from "@/lib/orders/order-api";
 import { BUYER_DELIVERY_MODE, hasPlacedOrder } from "@/lib/orders/order-placement";
 import { PlaceOrder } from "./place-order";
+import { NonCardCheckout } from "./non-card-checkout";
 
 export const preauthKeys = { status: (attemptId: string) => ["buyer", "payment-authorization", attemptId] as const };
 
@@ -57,17 +58,7 @@ function returnUrl(attemptId: string) {
  * The browser callback is never authoritative; only the status GET is. "Payment authorised" is a hold, not a charge,
  * and no order is created (order placement is a separate, disabled step). Card details never touch StockOut's code.
  */
-export function PaymentStep({
-  cart,
-  cartVersion,
-  readiness,
-  publishableKey,
-  deliveryAddressId = null,
-  onOrderPlaced,
-  onAuthorisedChange,
-  onCartStale,
-  onReadinessStale,
-}: {
+type PaymentStepProps = {
   cart: Pick<BuyerCartResponse, "cartId" | "buyerOrganizationId">;
   /** The cart rowVersion the buyer is reviewing (sent as If-Match). */
   cartVersion: string;
@@ -83,7 +74,59 @@ export function PaymentStep({
   onCartStale: () => void;
   /** The total changed: re-check readiness. */
   onReadinessStale: () => void;
-}) {
+};
+
+/**
+ * Payment method choice (PAYMENT-METHODS-01). Only methods the server reports as available are listed; while card is
+ * the only one (bank transfer and cheque switched off) this renders the card step exactly as before, with no chooser.
+ * Once a card payment has started for this cart, the choice is fixed to card.
+ */
+export function PaymentStep(props: PaymentStepProps) {
+  const methods = useQuery({
+    queryKey: ["buyer", "checkout", "payment-methods", props.cart.buyerOrganizationId ?? null],
+    queryFn: ({ signal }) => paymentPreAuthService.paymentMethods(props.cart.buyerOrganizationId, signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const nonCard = (methods.data?.methods ?? []).filter((m) => m.isAvailable && !isCardMethod(m.paymentMethodCode) && (m.paymentMethodCode === "BANK_TRANSFER" || m.paymentMethodCode === "CHEQUE"));
+  const card = methods.data?.methods?.find((m) => isCardMethod(m.paymentMethodCode));
+  const cardStarted = !!preAuthStore.get(props.cart.cartId)?.attemptId;
+  const [choice, setChoice] = React.useState<string | null>(null);
+  if (!nonCard.length || cardStarted) return <CardPaymentStep {...props} />;
+
+  const options = [...(card?.isAvailable ? [card] : []), ...nonCard];
+  const selected = options.find((m) => m.paymentMethodCode === choice) ?? (options.length === 1 ? options[0] : null);
+  return (
+    <div className="space-y-4">
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-semibold text-foreground">How do you want to pay?</legend>
+        {options.map((m) => (
+          <label key={m.paymentMethodCode} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4 text-sm has-[:checked]:border-foreground">
+            <input type="radio" name="payment-method" className="mt-1" value={m.paymentMethodCode} checked={selected?.paymentMethodCode === m.paymentMethodCode} onChange={() => setChoice(m.paymentMethodCode)} />
+            <span className="min-w-0">
+              <span className="block font-bold text-foreground">{m.displayLabel || m.paymentMethodCode}</span>
+              {!!m.requiredSteps?.length && <span className="block text-muted-foreground">{m.requiredSteps.join(" → ")}</span>}
+              {m.reservationPolicy && <span className="block text-xs text-muted-foreground">Items reserved: {m.reservationPolicy}</span>}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {selected && (isCardMethod(selected.paymentMethodCode) ? <CardPaymentStep {...props} /> : <NonCardCheckout method={selected} cart={props.cart} cartVersion={props.cartVersion} readiness={props.readiness} deliveryAddressId={props.deliveryAddressId ?? null} onCartStale={props.onCartStale} onReadinessStale={props.onReadinessStale} onOrderPlaced={props.onOrderPlaced} />)}
+    </div>
+  );
+}
+
+function CardPaymentStep({
+  cart,
+  cartVersion,
+  readiness,
+  publishableKey,
+  deliveryAddressId = null,
+  onOrderPlaced,
+  onAuthorisedChange,
+  onCartStale,
+  onReadinessStale,
+}: PaymentStepProps) {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const returnedAttempt = params.get(ATTEMPT_PARAM);

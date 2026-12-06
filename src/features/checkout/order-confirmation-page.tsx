@@ -7,6 +7,8 @@ import { formatDateTime, formatMoney, formatNumber } from "@/lib/utils/format";
 import { useSeo } from "@/lib/seo/use-seo";
 import { orderKeys, ordersService } from "@/services/orders.service";
 import type { MarketplaceOrderDto } from "@/api/types/orders";
+import { isNonCardMethod } from "@/api/types/non-card-payment";
+import { NonCardPaymentPanel } from "@/features/orders/non-card-payment";
 
 /** The order-time delivery address (DeliveryAddressSnapshotJson); read defensively, either casing. */
 export function deliveryAddressLines(json: string | null | undefined): { name: string | null; lines: string[] } | null {
@@ -48,6 +50,8 @@ export default function OrderConfirmationPage() {
   const address = o ? deliveryAddressLines(o.deliveryAddressSnapshotJson) : null;
   const by = o ? earliest(o) : null;
   const items = o ? o.subOrders.reduce((n, s) => n + s.items.length, 0) : 0;
+  // Bank transfer / cheque orders: the payment method is on every seller part (the parent order has none).
+  const nonCard = o ? o.subOrders.map((s) => s.paymentMethod).find(isNonCardMethod) ?? null : null;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">
@@ -76,6 +80,11 @@ export default function OrderConfirmationPage() {
         </p>
       ) : (
         <>
+          {nonCard ? (
+            <div className="mt-8">
+              <NonCardPaymentPanel orderId={o.orderId} />
+            </div>
+          ) : (
           <section aria-label="Payment" className="mt-8 flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
             <CreditCardIcon className="mt-0.5 size-5 shrink-0 text-foreground" aria-hidden />
             <div className="text-sm">
@@ -83,14 +92,18 @@ export default function OrderConfirmationPage() {
               <p className="mt-0.5 text-muted-foreground">Not charged yet. You&apos;re charged only for the parts sellers confirm; anything not confirmed is released.</p>
             </div>
           </section>
+          )}
 
           <section aria-labelledby="next-h" className="mt-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
             <h2 id="next-h" className="font-heading text-lg font-bold text-foreground">
               What happens next
             </h2>
             <ol className="mt-4 space-y-4">
+              {nonCard ? (
+                <Step icon={<CreditCardIcon />} title={nonCard === "CHEQUE" ? "Send your cheque" : "Make the bank transfer"} text="Use the payment details above and quote the reference. Your order goes ahead once StockOut confirms the payment." />
+              ) : null}
               <Step icon={<StorefrontIcon />} title="Sellers confirm your order" text={by ? `By ${formatDateTime(by)}. We'll let you know as each seller confirms.` : "Usually within 24 hours. We'll let you know as each seller confirms."} />
-              <Step icon={<CreditCardIcon />} title="Your card is charged" text="Only for the items sellers confirm." />
+              {!nonCard && <Step icon={<CreditCardIcon />} title="Your card is charged" text="Only for the items sellers confirm." />}
               <Step icon={<TruckIcon />} title="StockOut delivers to your site" text={`Freight delivery${o.deliveryAmount + o.deliveryVatAmount > 0 ? ` (${formatMoney(o.deliveryAmount + o.deliveryVatAmount, o.currency)}, VAT included)` : ""}. You then have 5 days to check the goods.`} last />
             </ol>
           </section>
