@@ -45,6 +45,20 @@ export interface OrderLineSnapshotDto {
 }
 
 /** C#: Contracts.Orders.SellerSubOrderDto (the seller's own view of one suborder) */
+export interface DeliveryScheduleDto {
+  requestedCollectionWindowStartUtc: IsoDateTime | null;
+  requestedCollectionWindowEndUtc: IsoDateTime | null;
+  confirmedCollectionAppointmentUtc: IsoDateTime | null;
+  requestedDeliveryWindowStartUtc: IsoDateTime | null;
+  requestedDeliveryWindowEndUtc: IsoDateTime | null;
+  confirmedDeliveryAppointmentUtc: IsoDateTime | null;
+  scheduleSource: string | null;
+  scheduleConfirmationStatus: string | null;
+  scheduleUpdatedAtUtc: IsoDateTime | null;
+  requiresCarrierReconciliation: boolean;
+  carrierReconciliationNote: string | null;
+}
+
 export interface SellerSubOrderDto {
   subOrderId: Guid;
   parentOrderId: Guid;
@@ -61,6 +75,24 @@ export interface SellerSubOrderDto {
   /** STOCKOUT_DELIVERY | BUYER_PICKUP (BD-ORDER-LIFECYCLE-01); absent on older responses. */
   fulfillmentMethod?: string | null;
   claimStatus: ClaimDisputeLifecycleStatus | string;
+  /** ACCEPTANCE-REMINDER-01 (5 Dec): server-decided acceptance. Absent on older deployments. */
+  acceptanceDeadlineUtc?: IsoDateTime | null;
+  canBuyerAccept?: boolean;
+  /** PENDING_ACCEPTANCE | ACCEPTED | BLOCKED_BY_CLAIM | PENDING_VERIFIED_PROOF | PENDING_DELIVERY_EVIDENCE | NOT_ELIGIBLE */
+  acceptanceStatusSummary?: string | null;
+  acceptanceBlockedReason?: string | null;
+  /** PAYMENT-METHODS-01: CARD | BANK_TRANSFER | CHEQUE */
+  paymentMethod?: string | null;
+  /** PAYMENT_PENDING | PAYMENT_FUNDED | PAYMENT_REFUNDED | PAYMENT_EXPIRED_OR_CANCELLED */
+  paymentReadinessStatus?: string | null;
+  /** True only when funds are cleared or captured; sellers must not fulfil before this. */
+  isFulfillmentPaymentEligible?: boolean;
+  /** DELIVERY-MANAGEMENT-01 */
+  deliverySchedule?: DeliveryScheduleDto | null;
+  /** Set by the seller when marking the order ready for collection (pickup point, gate, contact). */
+  collectionInstructions?: string | null;
+  collectionReference?: string | null;
+  collectionReadyAtUtc?: IsoDateTime | null;
   payoutEligibility: SellerPayoutEligibilityStatus | string;
   purchasedAtUtc: IsoDateTime | null;
   deliveredAtUtc: IsoDateTime | null;
@@ -315,4 +347,13 @@ export interface SellerShipmentBookingDto {
   carrierCancellationStatus: string | null;
   issueCode: string | null;
   issueMessage: string | null;
+}
+
+/** C#: UpdateDeliveryScheduleRequestDto. Sellers may set the collection window/appointment only; never the delivery appointment. */
+export interface UpdateCollectionScheduleRequest {
+  requestedCollectionWindowStartUtc: IsoDateTime | null;
+  requestedCollectionWindowEndUtc: IsoDateTime | null;
+  confirmedCollectionAppointmentUtc?: IsoDateTime | null;
+  changeReason: string;
+  expectedRowVersion: string;
 }

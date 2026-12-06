@@ -13,7 +13,10 @@ import { useApiMutation } from "@/hooks/use-api-mutation";
 import { getStripe } from "@/lib/orders/stripe";
 import {
   PREAUTH_CART_STALE,
+  CAPTURED_ORPHAN_MESSAGE,
   PREAUTH_LABEL,
+  isCapturedOrphan,
+  isCardMethod,
   isProviderAuthorized,
   paymentPreAuthService,
   preAuthStore,
@@ -148,6 +151,17 @@ export function PaymentStep({
   }, [status.error]);
 
   const total = readiness?.estimatedPayableTotal ?? null;
+  // PAYMENT-METHODS-01: the server says whether card payment is open for this buyer. Only an available method is
+  // offered; bank transfer and cheque stay hidden until the server enables them. Older deployments (no endpoint) keep
+  // the card flow as before.
+  const methods = useQuery({
+    queryKey: ["buyer", "checkout", "payment-methods", cart.buyerOrganizationId ?? null],
+    queryFn: ({ signal }) => paymentPreAuthService.paymentMethods(cart.buyerOrganizationId, signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const card = methods.data?.methods?.find((m) => isCardMethod(m.paymentMethodCode));
+  const cardBlocked = !!methods.data && !card?.isAvailable;
   const initiate = useApiMutation({
     toastOnError: false,
     mutationFn: async () => {
@@ -188,10 +202,10 @@ export function PaymentStep({
     if (!e) return;
     setError(preauthMessage(e));
     const code = isApiError(e) ? e.code : undefined;
-    // BE-05: for the same buyer and checkout the 409 names the attempt already running; resume it instead of a new one.
-    const active = code === "PAYMENT_PREAUTH_ACTIVE_ATTEMPT_CONFLICT" ? activeAttemptOf(e) : null;
+    // BE-05 / OJ-17: a 409 that names the attempt already running (or already charged) resumes that attempt; never a new one.
+    const active = isApiError(e) && (e.status === 409 || code === "PAYMENT_PREAUTH_ACTIVE_ATTEMPT_CONFLICT") ? activeAttemptOf(e) : null;
     if (active) {
-      setError(null);
+      setError(code === "CAPTURED_WITHOUT_ORDER_RECONCILIATION_REQUIRED" ? CAPTURED_ORPHAN_MESSAGE : null);
       setClientSecret(null);
       // Card entry resumes for REQUIRES_PAYMENT_METHOD / REQUIRES_ACTION; other states start polling by themselves.
       remember({ cartId: cart.cartId, cartVersion, idempotencyKey: newId(), checkoutCorrelationId: active.correlationId ?? newId(), expectedTotalAmount: total, attemptId: active.attemptId });
@@ -252,7 +266,7 @@ export function PaymentStep({
     const ended = s && attemptId ? s : null;
     // Freight needs the address first, so the hold already includes delivery (else placement would mismatch).
     const needsAddress = ORDER_API.placeOrder && !deliveryAddressId;
-    const canStart = !!readiness?.canProceed && total !== null && readiness.currency === "AED" && !needsAddress;
+    const canStart = !!readiness?.canProceed && total !== null && readiness.currency === "AED" && !needsAddress && !cardBlocked;
     // An expired reservation is re-checked (stock, price, eligibility) before another attempt.
     const recheck = ended?.internalStatus === "AUTHORIZATION_EXPIRED";
     return (
@@ -280,7 +294,11 @@ export function PaymentStep({
           )}
           {canStart && <span className="text-sm text-muted-foreground">Amount to authorise: {formatMoney(total, readiness?.currency)}</span>}
         </div>
-        {needsAddress ? (
+        {cardBlocked ? (
+          <p role="status" className="rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
+            {card?.restrictionReason || "Card payment isn't available for this account right now. Your cart is saved."}
+          </p>
+        ) : needsAddress ? (
           <p className="text-xs text-muted-foreground">Choose a delivery address under Delivery first. Your card hold then includes freight.</p>
         ) : (
           !canStart && readiness && <p className="text-xs text-muted-foreground">Card payment opens once your cart is ready for checkout (see the order summary).</p>
@@ -316,22 +334,32 @@ export function PaymentStep({
   // The card is authorised but the stock couldn't be held (POST_AUTH_HOLD_FAILED): no order can follow, so the buyer
   // can release the hold. Other reconciliation states (e.g. an uncertain order commit) stay "please wait".
   const holdFailed = !s.orderPlaced && !hasPlacedOrder(s) && s.recoveryStatus === "POST_AUTH_HOLD_FAILED" && s.internalStatus === "RECONCILIATION_REQUIRED";
-  const delayed = !holdFailed && !authorised && !polling && !needsCard && (s.internalStatus === "RECONCILIATION_REQUIRED" || pollFrom !== null || s.isDelayedProcessing);
   const ordered = hasPlacedOrder(s);
+  // OJ-17: the card may already be charged with no order. Only StockOut finance can fix it; no cancel, no new payment.
+  const orphan = !ordered && !s.orderPlaced && !holdFailed && (isCapturedOrphan(s) || s.internalStatus === "RECONCILIATION_REQUIRED");
+  const delayed = !orphan && !holdFailed && !authorised && !polling && !needsCard && (s.internalStatus === "RECONCILIATION_REQUIRED" || pollFrom !== null || s.isDelayedProcessing);
   // The server refuses a buyer cancel once the card is authorised and the stock is held (PAYMENT_PREAUTH_ALREADY_
   // AUTHORIZED_PROTECTED): only StockOut can release it, so never offer a Cancel that can't work.
   const heldProtected = s.internalStatus === "AUTHORIZED" && s.reservationStatus === "HELD_POST_AUTH" && !holdFailed;
-  const canCancel = (!s.orderPlaced && !ordered && s.checkoutStage !== "CHECKOUT_RECONCILIATION_REQUIRED" && (NEEDS_CARD.has(s.internalStatus) || s.internalStatus === "AUTHORIZED") && !heldProtected) || holdFailed;
+  const canCancel = !orphan && (!s.orderPlaced && !ordered && s.checkoutStage !== "CHECKOUT_RECONCILIATION_REQUIRED" && (NEEDS_CARD.has(s.internalStatus) || s.internalStatus === "AUTHORIZED") && !heldProtected) || holdFailed;
   // A hold from an earlier version of the cart (resumed after PAYMENT_PREAUTH_ACTIVE_ATTEMPT_CONFLICT): different cart
   // version or amount. It can't pay for this cart, so no Place order for it.
   const staleHold = authorised && !ordered && ((!!s.cartVersion && s.cartVersion !== cartVersion) || (total !== null && Math.abs(s.authorizedAmount - total) > 0.005));
 
-  const readyToPlace = authorised && ORDER_API.placeOrder && !ordered && !staleHold;
+  const readyToPlace = authorised && ORDER_API.placeOrder && !ordered && !staleHold && !orphan;
   return (
     <div className="space-y-3">
       <AuthorisedSignal value={readyToPlace} onChange={onAuthorisedChange} />
       {!authorised && !ordered && header}
-      {staleHold ? (
+      {orphan ? (
+        <div role="alert" className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning-soft-foreground">
+          <p className="font-bold">{CAPTURED_ORPHAN_MESSAGE}</p>
+          <p className="mt-1">StockOut&apos;s finance team is matching your payment{s.authorizedAmount ? ` of ${formatMoney(s.authorizedAmount, s.currency)}` : ""} to an order. Your items stay reserved while they do. Contact StockOut support if you need an update.</p>
+          <Button size="sm" variant="secondary" className="mt-2" loading={status.isFetching} onClick={() => void status.refetch()}>
+            <ArrowsClockwiseIcon /> Check again
+          </Button>
+        </div>
+      ) : staleHold ? (
         <div role="status" className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning-soft-foreground">
           <p className="font-bold">Your card has an earlier hold of {formatMoney(s.authorizedAmount, s.currency)}</p>
           <p className="mt-1">
@@ -442,9 +470,10 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** ProblemDetails extensions on PAYMENT_PREAUTH_ACTIVE_ATTEMPT_CONFLICT (only sent for the same buyer and checkout). */
 function activeAttemptOf(e: unknown): { attemptId: string; correlationId: string | null } | null {
   const body = isApiError(e) && e.body && typeof e.body === "object" ? (e.body as Record<string, unknown>) : null;
-  const id = body?.activeAttemptId;
+  const ext = body?.extensions && typeof body.extensions === "object" ? (body.extensions as Record<string, unknown>) : null;
+  const id = body?.activeAttemptId ?? ext?.activeAttemptId;
   if (typeof id !== "string" || !GUID.test(id)) return null;
-  const corr = body?.activeCheckoutCorrelationId;
+  const corr = body?.activeCheckoutCorrelationId ?? ext?.activeCheckoutCorrelationId;
   return { attemptId: id, correlationId: typeof corr === "string" ? corr : null };
 }
 

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithApp } from "@/test/render";
 import { mockFetch } from "@/test/http";
-import { SellerFulfilment, nextSellerStep } from "../seller-fulfilment";
+import { SellerCollectionSchedule, SellerFulfilment, SellerPaymentReadiness, nextSellerStep } from "../seller-fulfilment";
 import { BuyerAcceptance } from "../buyer-acceptance";
 import type { SellerSubOrderDto } from "@/api/types/orders";
 
@@ -33,7 +33,8 @@ describe("seller fulfilment (BD-ORDER-LIFECYCLE-01, gated)", () => {
     expect(nextSellerStep(sub())).toBe("prepare");
     expect(nextSellerStep(sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "PREPARING" }))).toBe("ready");
     expect(nextSellerStep(sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "READY_FOR_COLLECTION" }))).toBe("collected");
-    expect(nextSellerStep(sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "PREPARING", fulfillmentMethod: "STOCKOUT_DELIVERY" }))).toBeNull();
+    expect(nextSellerStep(sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "PREPARING", fulfillmentMethod: "STOCKOUT_DELIVERY" }))).toBe("ready");
+    expect(nextSellerStep(sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "READY_FOR_COLLECTION", fulfillmentMethod: "STOCKOUT_DELIVERY" }))).toBeNull();
     expect(nextSellerStep(sub({ status: "PENDING_CONFIRMATION" }))).toBeNull();
     expect(nextSellerStep(sub({ status: "DELIVERED", fulfillmentStatus: "COLLECTED" }))).toBeNull();
   });
@@ -70,6 +71,51 @@ describe("seller fulfilment (BD-ORDER-LIFECYCLE-01, gated)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Start preparing/ }));
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Start preparing" }));
     expect(await screen.findByText(/This order changed since you opened it/)).toBeInTheDocument();
+  });
+});
+
+describe("seller collection (handoff 1-5 Dec FE-03)", () => {
+  it("Ready for collection sends the instructions, reference and rowVersion (max 256 characters)", async () => {
+    let body: unknown = null;
+    let path = "";
+    mockFetch([{ method: "POST", path: `/api/v1/seller/orders/${SO1}/ready-for-pickup`, respond: (r) => ((body = r.body), (path = r.url.pathname), { body: sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "READY_FOR_COLLECTION", fulfillmentMethod: "STOCKOUT_DELIVERY" }) }) }]);
+    at(<SellerFulfilment sellerId={SELLER} sub={sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "PREPARING", fulfillmentMethod: "STOCKOUT_DELIVERY" })} />);
+    await userEvent.click(screen.getByRole("button", { name: /Ready for collection/ }));
+    const dlg = await screen.findByRole("alertdialog");
+    expect(within(dlg).getByText(/doesn't book a vehicle/)).toBeInTheDocument();
+    expect(within(dlg).getByLabelText(/Collection instructions/)).toHaveAttribute("maxLength", "256");
+    await userEvent.type(within(dlg).getByLabelText(/Collection instructions/), "Gate 3, ask for Ravi");
+    await userEvent.type(within(dlg).getByLabelText(/Reference/), "DN-77");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Ready for collection" }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(path).toContain("/ready-for-pickup");
+    expect(body).toMatchObject({ collectionInstructions: "Gate 3, ask for Ravi", collectionReference: "DN-77", expectedRowVersion: RV });
+  });
+
+  it("the collection window is saved with a reason and never sets the delivery appointment", async () => {
+    let body: Record<string, unknown> | null = null;
+    mockFetch([{ method: "PUT", path: `/api/v1/seller/orders/${SO1}/delivery-schedule`, respond: (r) => ((body = r.body as Record<string, unknown>), { body: {} }) }]);
+    at(<SellerCollectionSchedule sellerId={SELLER} sub={sub({ status: "IN_FULFILLMENT", fulfillmentStatus: "PREPARING" })} />);
+    await userEvent.click(screen.getByRole("button", { name: /Set collection window/ }));
+    const dlg = await screen.findByRole("alertdialog");
+    await userEvent.type(within(dlg).getByLabelText("From"), "2026-12-10T09:00");
+    await userEvent.type(within(dlg).getByLabelText("To"), "2026-12-10T12:00");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Save window" }));
+    expect(await within(dlg).findByText(/Say why/)).toBeInTheDocument();
+    await userEvent.type(within(dlg).getByLabelText("Reason"), "Warehouse hours");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Save window" }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(body).toMatchObject({ changeReason: "Warehouse hours", expectedRowVersion: RV });
+    expect(body!.requestedCollectionWindowStartUtc).toEqual(new Date("2026-12-10T09:00").toISOString());
+    expect(body).not.toHaveProperty("confirmedDeliveryAppointmentUtc");
+  });
+
+  it("payment readiness shows only definite states", () => {
+    const { unmount } = at(<SellerPaymentReadiness sub={sub({ paymentReadinessStatus: "PAYMENT_PENDING", isFulfillmentPaymentEligible: false })} />);
+    expect(screen.queryByText(/payment/i)).not.toBeInTheDocument();
+    unmount();
+    at(<SellerPaymentReadiness sub={sub({ paymentReadinessStatus: "PAYMENT_REFUNDED" })} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/refunded.*Don't release the goods/);
   });
 });
 
@@ -115,6 +161,20 @@ describe("buyer acceptance and claims (BD-ORDER-LIFECYCLE-01, gated)", () => {
     await userEvent.click(within(dlg).getByRole("button", { name: "Send claim" }));
     await waitFor(() => expect(body).not.toBeNull());
     expect(body).toMatchObject({ reason: "3 beams bent", orderLineId: line.orderLineId, affectedQuantity: 3, expectedRowVersion: RV });
+  });
+
+  it("uses the server's acceptance decision and deadline, not a local 5-day guess", () => {
+    mockFetch(reads);
+    const { unmount } = at(
+      <BuyerAcceptance orderId={O1} sub={{ ...delivered, canBuyerAccept: false, acceptanceStatusSummary: "PENDING_VERIFIED_PROOF", acceptanceDeadlineUtc: null, acceptanceBlockedReason: null }} />,
+    );
+    expect(screen.getByText(/Waiting for proof of delivery/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Accept goods/ })).not.toBeInTheDocument();
+    unmount();
+    at(<BuyerAcceptance orderId={O1} sub={{ ...delivered, canBuyerAccept: true, acceptanceStatusSummary: "PENDING_ACCEPTANCE", acceptanceDeadlineUtc: "2026-12-30T10:00:00Z" }} />);
+    expect(screen.getByRole("button", { name: /Accept goods/ })).toBeInTheDocument();
+    expect(screen.getByText(/Check the goods/).textContent).toMatch(/30/);
+    expect(screen.queryByText(/accepted automatically/)).toBeNull();
   });
 
   it("an open claim pauses acceptance; undelivered orders show nothing", () => {

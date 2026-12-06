@@ -1,6 +1,6 @@
 import { http } from "@/lib/api/client";
 import { getErrorMessage, isApiError } from "@/lib/api/errors";
-import type { CreatePaymentAuthorizationRequest, PaymentAuthorizationInitiationResponse, PaymentAuthorizationStatusResponse } from "@/api/types/payment-preauth";
+import type { CheckoutPaymentMethodsResponse, CreatePaymentAuthorizationRequest, PaymentAuthorizationInitiationResponse, PaymentAuthorizationStatusResponse } from "@/api/types/payment-preauth";
 
 const BASE = "/api/v1/buyer/checkout/payment-authorizations";
 
@@ -16,7 +16,15 @@ export const paymentPreAuthService = {
   status: (attemptId: string, signal?: AbortSignal, includeClientSecret = false) =>
     http.get<PaymentAuthorizationStatusResponse>(`${BASE}/${encodeURIComponent(attemptId)}`, { query: { includeClientSecret }, signal }),
   cancel: (attemptId: string, reason: string) => http.post<unknown>(`${BASE}/${encodeURIComponent(attemptId)}/cancel`, { reason }),
+  paymentMethods: (purchasingOrganizationId: string | null | undefined, signal?: AbortSignal) =>
+    http.get<CheckoutPaymentMethodsResponse>("/api/v1/buyer/checkout/payment-methods", {
+      query: purchasingOrganizationId ? { purchasingOrganizationId } : {},
+      signal,
+    }),
 };
+
+/** STRIPE_CARD is the same method as CARD. */
+export const isCardMethod = (code: string | null | undefined) => code === "CARD" || code === "STRIPE_CARD";
 
 /** Only this combination may be shown as "payment authorised" (never "order placed": orders aren't created yet). */
 export const isAuthorizedAndHeld = (s: Pick<PaymentAuthorizationStatusResponse, "internalStatus" | "isProviderVerified" | "reservationStatus" | "reservations">) =>
@@ -50,6 +58,14 @@ export const PREAUTH_LABEL: Record<string, string> = {
 };
 
 /** Initiation / status / cancel error codes (handoff §7.7, bidding-deal PaymentPreAuthService) → buyer wording. */
+/** OJ-17 (handoff 1-5 Dec §09): exact buyer wording when a charge exists without an order. */
+export const CAPTURED_ORPHAN_MESSAGE = "Payment received; order requires reconciliation. Do not pay again.";
+
+/** A charge (or an uncertain one) exists for this attempt without an order: show the OJ-17 notice, never a new payment. */
+export function isCapturedOrphan(s: { isManualReconciliationRequired?: boolean; failureCode: string | null; internalStatus: string }): boolean {
+  return !!s.isManualReconciliationRequired || s.failureCode === "CAPTURED_WITHOUT_ORDER_RECONCILIATION_REQUIRED";
+}
+
 export const PREAUTH_MESSAGES: Record<string, string> = {
   COMMERCE_IF_MATCH_REQUIRED: "Your cart needs reloading before payment. Reload and try again.",
   COMMERCE_INVALID_IF_MATCH: "Your cart needs reloading before payment. Reload and try again.",
@@ -60,6 +76,10 @@ export const PREAUTH_MESSAGES: Record<string, string> = {
   PAYMENT_PREAUTH_AMOUNT_MISMATCH: "Your total changed. Check the updated total, then try again.",
   FREIGHT_QUOTE_EXPIRED: "The delivery price expired. We've fetched a new one; check the total, then try again.",
   FREIGHT_PROVIDER_UNAVAILABLE: "Delivery pricing is unavailable right now. Please try again in a moment.",
+  CAPTURED_WITHOUT_ORDER_RECONCILIATION_REQUIRED: CAPTURED_ORPHAN_MESSAGE,
+  PAYMENT_METHOD_UNAVAILABLE: "This payment method isn't available for your order. Choose another one.",
+  BANK_TRANSFER_DISABLED: "Bank transfer isn't available yet. Pay by card instead.",
+  CHEQUE_DISABLED: "Cheque payment isn't available yet. Pay by card instead.",
   PAYMENT_PREAUTH_ACTIVE_ATTEMPT_CONFLICT: "A payment for this cart is already in progress. Finish it or wait a few minutes, then try again.",
   PAYMENT_PREAUTH_CHECKOUT_NOT_READY: "Your cart isn't ready for payment. Fix the items marked above first.",
   PAYMENT_PREAUTH_CHECKOUT_VALIDATION_FAILED: "Your cart isn't ready for payment. Fix the items marked above first.",

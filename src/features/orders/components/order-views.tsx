@@ -11,6 +11,7 @@ import { SellerSlaBadge, isPendingConfirmation, slaState, timeLeft, useNow } fro
 import { ORDER_STEPS, buyerOrderHeadline, buyerStep, stepIndex, claimStatus, fulfilmentStatus, historyLine, payoutStatus, paymentStatus, statusIs, subOrderStatus } from "../order-status";
 import { ORDER_API } from "@/lib/orders/order-api";
 import { BuyerAcceptance } from "../buyer-acceptance";
+import { ScheduleSummary } from "../seller-fulfilment";
 import { CancelOrderCard, CancelSellerPart, DeliveryAddressCard, ReconciliationNotice } from "../buyer-order-actions";
 import { BuyerShipmentTracking, SellerShipmentTracking } from "../shipment-tracking";
 import { BuyerOrderInvoices } from "../invoices-section";
@@ -232,6 +233,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
                   <CancelSellerPart order={order} sub={s} />
                 </div>
               </div>
+              <BuyerCollection sub={s} />
               <BuyerShipmentTracking booking={s.buyerDeliveryBooking} />
               {ORDER_API.buyerAcceptance && <BuyerAcceptance orderId={order.orderId} sub={s} />}
             </section>
@@ -444,6 +446,30 @@ function Field({ label, value }: { label: string; value: string }) {
     <div>
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * Collection details for one seller's part (FE-03): the schedule, and for orders the buyer collects, the seller's
+ * collection instructions. Kept apart from carrier tracking; instructions written for the carrier aren't shown here.
+ */
+function BuyerCollection({ sub }: { sub: SellerSubOrderDto }) {
+  const pickup = statusIs(sub.fulfillmentMethod, "BUYER_PICKUP");
+  const instructions = pickup ? sub.collectionInstructions : null;
+  const hasSchedule = !!sub.deliverySchedule && (!!sub.deliverySchedule.requestedCollectionWindowStartUtc || !!sub.deliverySchedule.confirmedCollectionAppointmentUtc || !!sub.deliverySchedule.requestedDeliveryWindowStartUtc || !!sub.deliverySchedule.confirmedDeliveryAppointmentUtc);
+  if (!instructions && !hasSchedule) return null;
+  return (
+    <div className="space-y-2 border-t border-border px-4 py-3" aria-label={pickup ? "Collection" : "Delivery schedule"}>
+      <h3 className="text-sm font-semibold text-foreground">{pickup ? "Collecting your goods" : "Delivery schedule"}</h3>
+      <ScheduleSummary schedule={sub.deliverySchedule} pickup={pickup} />
+      {instructions && (
+        <p className="text-sm text-body">
+          <span className="text-muted-foreground">Seller&apos;s instructions: </span>
+          {instructions}
+          {sub.collectionReference && <span className="text-muted-foreground"> · ref {sub.collectionReference}</span>}
+        </p>
+      )}
     </div>
   );
 }

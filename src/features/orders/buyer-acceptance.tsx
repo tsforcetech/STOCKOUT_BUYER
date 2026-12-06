@@ -55,7 +55,21 @@ export function BuyerAcceptance({ orderId, sub }: { orderId: string; sub: Seller
   const claims = useQuery({ queryKey: lifecycleKeys.buyerClaims(sub.subOrderId), queryFn: ({ signal }) => buyerAcceptanceService.claims(orderId, sub.subOrderId, signal), enabled: delivered || accepted || claimOpen, retry: false });
 
   if (!delivered && !accepted && !claimOpen) return null;
-  const deadline = sub.deliveredAtUtc ? new Date(Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(sub.deliveredAtUtc) ? sub.deliveredAtUtc : `${sub.deliveredAtUtc}Z`) + INSPECTION_DAYS * 86_400_000) : null;
+  // Server fields win (ACCEPTANCE-REMINDER-01). The local 5-day estimate is only for deployments without them.
+  const serverDriven = sub.canBuyerAccept !== undefined;
+  const summary = sub.acceptanceStatusSummary ?? null;
+  const parse = (iso: string) => new Date(Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`));
+  const deadline = serverDriven
+    ? sub.acceptanceDeadlineUtc
+      ? parse(sub.acceptanceDeadlineUtc)
+      : null
+    : sub.deliveredAtUtc
+      ? new Date(parse(sub.deliveredAtUtc).getTime() + INSPECTION_DAYS * 86_400_000)
+      : null;
+  const isAccepted = accepted || summary === "ACCEPTED";
+  const blockedByClaim = claimOpen || summary === "BLOCKED_BY_CLAIM";
+  const canAccept = serverDriven ? sub.canBuyerAccept === true : true;
+  const waitingProof = summary === "PENDING_VERIFIED_PROOF" || summary === "PENDING_DELIVERY_EVIDENCE";
   const line = sub.items.find((i) => i.orderLineId === lineId);
 
   const done = () => {
@@ -111,13 +125,22 @@ export function BuyerAcceptance({ orderId, sub }: { orderId: string; sub: Seller
 
   return (
     <div className="space-y-3 border-t border-border px-4 py-3">
-      {accepted ? (
+      {isAccepted ? (
         <p role="status" className="flex items-center gap-2 text-sm text-success-soft-foreground">
           <CheckCircleIcon className="size-4" weight="fill" aria-hidden /> You accepted this order.
         </p>
-      ) : claimOpen ? (
+      ) : blockedByClaim ? (
         <p role="status" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           <WarningCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden /> Your claim is with StockOut. Acceptance is paused until it's resolved.
+        </p>
+      ) : waitingProof ? (
+        <p role="status" className="rounded-lg bg-cream p-3 text-sm text-body">
+          Waiting for proof of delivery. You can accept the goods once StockOut has verified it.
+          {sub.acceptanceBlockedReason ? ` ${sub.acceptanceBlockedReason}` : ""}
+        </p>
+      ) : !canAccept ? (
+        <p role="status" className="rounded-lg bg-cream p-3 text-sm text-body">
+          {sub.acceptanceBlockedReason || "This order can't be accepted right now."}
         </p>
       ) : (
         <>
@@ -127,7 +150,7 @@ export function BuyerAcceptance({ orderId, sub }: { orderId: string; sub: Seller
               <>
                 {" "}
                 by <span className="font-medium text-foreground">{formatDateTime(deadline)}</span>
-                {deadline.getTime() > now && <span className="ml-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground">{timeLeft(deadline.getTime() - now)} left</span>}. If you don&apos;t respond by then, the order may be accepted automatically under StockOut&apos;s terms.
+                {deadline.getTime() > now && <span className="ml-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground">{timeLeft(deadline.getTime() - now)} left</span>}.
               </>
             ) : (
               "."

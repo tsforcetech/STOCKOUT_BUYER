@@ -1,5 +1,5 @@
 import { http } from "@/lib/api/client";
-import type { SellerSubOrderDto } from "@/api/types/orders";
+import type { DeliveryScheduleDto, SellerSubOrderDto, UpdateCollectionScheduleRequest } from "@/api/types/orders";
 import type { BuyerAcceptSubOrderRequest, BuyerLodgeClaimRequest, BuyerOrderClaimDto, OrderAcceptanceEventDto, OrderDeliveryEvidenceDto } from "@/api/types/order-lifecycle";
 
 const seg = encodeURIComponent;
@@ -13,8 +13,15 @@ const ifMatch = (rowVersion?: string | null) => (rowVersion ? { "If-Match": `"${
 export const sellerFulfilmentService = {
   prepare: (sellerId: string, subOrderId: string, rowVersion: string) =>
     http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/prepare`, undefined, { query: { sellerId }, headers: ifMatch(rowVersion) }),
-  readyForPickup: (sellerId: string, subOrderId: string, rowVersion: string) =>
-    http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/ready-for-pickup`, undefined, { query: { sellerId }, headers: ifMatch(rowVersion) }),
+  /** ready-for-collection (alias ready-for-pickup, the route the gateway already serves). Pickup and StockOut freight. */
+  readyForCollection: (sellerId: string, subOrderId: string, rowVersion: string, details: { collectionInstructions?: string; collectionReference?: string } = {}) =>
+    http.post<SellerSubOrderDto>(
+      `/api/v1/seller/orders/${seg(subOrderId)}/ready-for-pickup`,
+      { collectionInstructions: details.collectionInstructions || null, collectionReference: details.collectionReference || null, expectedRowVersion: rowVersion },
+      { query: { sellerId }, headers: ifMatch(rowVersion) },
+    ),
+  updateSchedule: (sellerId: string, subOrderId: string, body: UpdateCollectionScheduleRequest) =>
+    http.put<DeliveryScheduleDto>(`/api/v1/seller/orders/${seg(subOrderId)}/delivery-schedule`, body, { query: { sellerId }, headers: ifMatch(body.expectedRowVersion) }),
   confirmCollection: (sellerId: string, subOrderId: string, rowVersion: string, proofReference?: string, remarks?: string) =>
     http.post<SellerSubOrderDto>(
       `/api/v1/seller/orders/${seg(subOrderId)}/confirm-collection`,

@@ -236,4 +236,40 @@ describe("checkout payment authorisation (Stripe sandbox, handoff 18 Nov §7)", 
     expect(screen.getByRole("button", { name: /Authorise AED/ })).toBeInTheDocument();
     expect(gets).toBeGreaterThan(0);
   });
+  it("OJ-17: a charge without an order says not to pay again, with no cancel and no new payment", async () => {
+    store();
+    const { calls } = mockFetch([
+      { method: "GET", path: `${BASE}/${ATTEMPT}`, respond: () => ({ body: attempt({ internalStatus: "RECONCILIATION_REQUIRED", failureCode: "CAPTURED_WITHOUT_ORDER_RECONCILIATION_REQUIRED", isManualReconciliationRequired: true, shouldContinueActivePolling: false }) }) },
+    ]);
+    render();
+    expect(await screen.findByText("Payment received; order requires reconciliation. Do not pay again.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Continue to card payment|Try again/ })).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("OJ-17: a 409 naming extensions.activeAttemptId resumes that attempt instead of starting a new one", async () => {
+    const { calls } = mockFetch([
+      { method: "POST", path: BASE, respond: () => ({ status: 409, body: { status: 409, title: "Conflict", code: "CAPTURED_WITHOUT_ORDER_RECONCILIATION_REQUIRED", extensions: { activeAttemptId: ATTEMPT } } }) },
+      { method: "GET", path: `${BASE}/${ATTEMPT}`, respond: () => ({ body: attempt({ internalStatus: "RECONCILIATION_REQUIRED", isManualReconciliationRequired: true, shouldContinueActivePolling: false }) }) },
+    ]);
+    render();
+    await userEvent.click(screen.getByRole("button", { name: /Continue to card payment/ }));
+    expect((await screen.findAllByText(/Do not pay again/)).length).toBeGreaterThan(0);
+    await waitFor(() => expect(calls.some((c) => c.method === "GET" && String(c.url).includes(ATTEMPT))).toBe(true));
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("card payment closed by the server (payment-methods) can't be started and shows the reason", async () => {
+    mockFetch([
+      { method: "GET", path: "/api/v1/buyer/checkout/payment-methods", respond: () => ({ body: { currency: "AED", methods: [
+        { paymentMethodCode: "CARD", displayLabel: "Card", isAvailable: false, restrictionReason: "Card payment is paused for this company.", blockerCode: "PAYMENT_METHOD_UNAVAILABLE" },
+        { paymentMethodCode: "BANK_TRANSFER", displayLabel: "Bank transfer", isAvailable: false, restrictionReason: "Disabled", blockerCode: "BANK_TRANSFER_DISABLED" },
+      ] } }) },
+    ]);
+    render();
+    expect(await screen.findByText("Card payment is paused for this company.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Continue to card payment/ })).toBeDisabled();
+    expect(screen.queryByText(/Bank transfer/)).not.toBeInTheDocument();
+  });
 });

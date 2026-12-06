@@ -87,6 +87,8 @@ export interface PaymentAuthorizationStatusResponse extends PaymentAuthorization
   recoveryStatus: string;
   failureCode: string | null;
   failureMessage: string | null;
+  /** OJ-17: the card was charged but no order exists; StockOut finance must reconcile. The buyer must not pay again. */
+  isManualReconciliationRequired?: boolean;
   updatedAtUtc: Utc | null;
   /** B05 hints */
   orderPlaced: boolean;
@@ -99,4 +101,22 @@ export interface PaymentAuthorizationStatusResponse extends PaymentAuthorization
   browserCallbackIsAuthoritative: boolean;
   /** Server-resolved checkout stage; the browser never invents one. */
   checkoutStage: string;
+}
+
+/** GET /buyer/checkout/payment-methods (PAYMENT-METHODS-01). Availability is server-decided; the browser never enables a method. */
+export interface CheckoutPaymentMethodDto {
+  paymentMethodCode: string;
+  displayLabel: string | null;
+  isAvailable: boolean;
+  restrictionReason: string | null;
+  blockerCode: string | null;
+  requiredSteps?: string[] | null;
+  requiresImmediateAuthorization?: boolean;
+  supportsEvidenceUpload?: boolean;
+  reservationPolicy?: string | null;
+}
+export interface CheckoutPaymentMethodsResponse {
+  currency: string;
+  methods: CheckoutPaymentMethodDto[];
+  availableDeliveryOptions?: string[] | null;
 }

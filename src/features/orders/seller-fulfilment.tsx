@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircleIcon, HandshakeIcon, PackageIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CheckCircleIcon, HandshakeIcon, PackageIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
@@ -23,27 +23,39 @@ export const LIFECYCLE_MESSAGES: Record<string, string> = {
   MARKETPLACE_SELLER_ACCESS_DENIED: "Your role in this seller account can't update this order.",
   SUB_ORDER_CANCELLED_OR_REJECTED: "This order was cancelled or rejected.",
   LIFECYCLE_ERROR: "We couldn't update this order. Try again.",
+  INVALID_FULFILLMENT_TRANSITION: "This order has already moved past that step. We've reloaded it.",
+  FULFILLMENT_PREREQUISITES_INCOMPLETE: "This order can't move on yet: the buyer's payment hasn't cleared. Don't release the goods.",
+  VALIDATION_ERROR: "Check the details you entered and try again.",
+  CHANGE_REASON_REQUIRED: "Say why the collection time is changing.",
+  INVALID_COLLECTION_WINDOW: "The collection window must start before it ends.",
+  CONFIRMED_COLLECTION_OUTSIDE_WINDOW: "The collection time must fall inside the collection window.",
 };
-const RELOAD = new Set(["CONCURRENCY_CONFLICT", "INVALID_ROW_VERSION", "INVALID_SUB_ORDER_STATE"]);
+const RELOAD = new Set(["CONCURRENCY_CONFLICT", "INVALID_ROW_VERSION", "INVALID_SUB_ORDER_STATE", "INVALID_FULFILLMENT_TRANSITION"]);
+const errorText = (e: unknown) => {
+  const code = isApiError(e) ? e.code : undefined;
+  return { code, text: (code && LIFECYCLE_MESSAGES[code]) || "We couldn't update this order. Try again." };
+};
 const isPickup = (sub: SellerSubOrderDto) => statusIs(sub.fulfillmentMethod, "BUYER_PICKUP");
 const inFulfilment = (sub: SellerSubOrderDto) => statusIs(sub.status, "CONFIRMED") || statusIs(sub.status, "IN_FULFILLMENT");
 
 type Step = "prepare" | "ready" | "collected";
 
-/** The next seller step for this sub-order, or null. Delivery by StockOut is advanced by StockOut operations, not the seller. */
+/**
+ * The next seller step for this sub-order, or null. Pickup and StockOut-freight orders are both marked ready for
+ * collection by the seller (handoff 1-5 Dec FE-03); after that, freight moves on only by StockOut and carrier evidence.
+ */
 export function nextSellerStep(sub: SellerSubOrderDto): Step | null {
   if (!inFulfilment(sub)) return null;
   const f = sub.fulfillmentStatus;
   if (statusIs(f, "NOT_STARTED") || !f) return "prepare";
-  if (!isPickup(sub)) return null;
   if (statusIs(f, "PREPARING")) return "ready";
-  if (statusIs(f, "READY_FOR_COLLECTION")) return "collected";
+  if (isPickup(sub) && statusIs(f, "READY_FOR_COLLECTION")) return "collected";
   return null;
 }
 
 const STEP: Record<Step, { label: string; title: string; text: string; icon: React.ReactNode }> = {
   prepare: { label: "Start preparing", title: "Start preparing this order?", text: "The buyer sees that you're packing their order for StockOut freight.", icon: <PackageIcon /> },
-  ready: { label: "Ready for pickup", title: "Mark ready for pickup?", text: "The buyer is told the goods are ready to collect from you.", icon: <CheckCircleIcon /> },
+  ready: { label: "Ready for collection", title: "Mark ready for collection?", text: "The buyer is told the goods are ready to collect from you.", icon: <CheckCircleIcon /> },
   collected: { label: "Confirm buyer collected", title: "Confirm the buyer collected the goods?", text: "This records the collection time. The buyer then has 5 days to accept the goods or report a problem.", icon: <HandshakeIcon /> },
 };
 
@@ -60,6 +72,7 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
   const [error, setError] = React.useState<string | null>(null);
   const [proof, setProof] = React.useState("");
   const [remarks, setRemarks] = React.useState("");
+  const [instructions, setInstructions] = React.useState("");
 
   if (!inFulfilment(sub)) return null;
   if (!step)
@@ -67,8 +80,8 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
       <p className="text-sm text-muted-foreground">
         {isPickup(sub)
           ? "No fulfilment step is waiting for you."
-          : statusIs(sub.fulfillmentStatus, "PREPARING")
-            ? "Keep the goods packed and ready. StockOut freight collects them from you and delivers to the buyer; each step appears here."
+          : statusIs(sub.fulfillmentStatus, "READY_FOR_COLLECTION")
+            ? "Marked ready. StockOut freight collects the goods from you and delivers to the buyer; each step appears here."
             : "StockOut freight delivers this order. Each delivery step appears here as it happens."}
       </p>
     );
@@ -82,7 +95,7 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
         step === "prepare"
           ? await sellerFulfilmentService.prepare(sellerId, sub.subOrderId, sub.rowVersion)
           : step === "ready"
-            ? await sellerFulfilmentService.readyForPickup(sellerId, sub.subOrderId, sub.rowVersion)
+            ? await sellerFulfilmentService.readyForCollection(sellerId, sub.subOrderId, sub.rowVersion, { collectionInstructions: instructions.trim(), collectionReference: proof.trim() })
             : await sellerFulfilmentService.confirmCollection(sellerId, sub.subOrderId, sub.rowVersion, proof.trim(), remarks.trim());
       qc.setQueryData(orderKeys.sellerDetail(sellerId, sub.subOrderId), updated);
       void qc.invalidateQueries({ queryKey: orderKeys.sellerList(sellerId) });
@@ -90,9 +103,10 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
       setOpen(false);
       setProof("");
       setRemarks("");
+      setInstructions("");
     } catch (e) {
-      const code = isApiError(e) ? e.code : undefined;
-      setError((code && LIFECYCLE_MESSAGES[code]) || "We couldn't update this order. Try again.");
+      const { code, text } = errorText(e);
+      setError(text);
       if (code && RELOAD.has(code)) {
         setOpen(false);
         void qc.invalidateQueries({ queryKey: orderKeys.sellerDetail(sellerId, sub.subOrderId) });
@@ -102,7 +116,10 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
     }
   };
 
-  const s = STEP[step];
+  const s =
+    step === "ready" && !isPickup(sub)
+      ? { ...STEP.ready, text: "StockOut freight is told the goods are packed and can be collected from you. This doesn't book a vehicle or mark anything as collected." }
+      : STEP[step];
   return (
     <>
       <Button className="w-full" onClick={() => (setError(null), setOpen(true))} disabled={busy}>
@@ -114,6 +131,23 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
         </p>
       )}
       <ConfirmDialog open={open} onOpenChange={(o) => !o && setOpen(false)} title={s.title} description={s.text} confirmLabel={s.label} tone="primary" loading={busy} onConfirm={() => void run()}>
+        {step === "ready" && (
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="ready-instructions" className="text-sm font-medium text-foreground">
+                Collection instructions <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <Textarea id="ready-instructions" className="mt-1.5" value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={256} placeholder="Gate, loading bay, contact on site" />
+              <p className="mt-1 text-xs text-muted-foreground">{instructions.length}/256</p>
+            </div>
+            <div>
+              <label htmlFor="ready-reference" className="text-sm font-medium text-foreground">
+                Reference <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <Input id="ready-reference" className="mt-1.5" value={proof} onChange={(e) => setProof(e.target.value)} maxLength={100} placeholder="Gate pass or dispatch note number" />
+            </div>
+          </div>
+        )}
         {step === "collected" && (
           <div className="space-y-3">
             <div>
@@ -193,4 +227,149 @@ export function SellerEvidenceAndClaims({ sellerId, subOrderId }: { sellerId: st
       {content}
     </section>
   ) : null;
+}
+
+/**
+ * Payment readiness on the seller view (PAYMENT-METHODS-01). Only definite states are shown: the live seller endpoint
+ * still returns the default PAYMENT_PENDING for every order (even captured ones), so "pending" alone isn't shown.
+ */
+export function SellerPaymentReadiness({ sub }: { sub: SellerSubOrderDto }) {
+  const st = sub.paymentReadinessStatus;
+  if (sub.isFulfillmentPaymentEligible || st === "PAYMENT_FUNDED")
+    return <p className="rounded-lg bg-success-soft p-3 text-xs leading-5 text-success-soft-foreground">Buyer payment received. You can fulfil this order.</p>;
+  if (st === "PAYMENT_REFUNDED" || st === "PAYMENT_EXPIRED_OR_CANCELLED")
+    return (
+      <p role="alert" className="rounded-lg bg-danger-soft p-3 text-xs leading-5 text-danger-soft-foreground">
+        {st === "PAYMENT_REFUNDED" ? "The buyer's payment was refunded." : "The buyer's payment expired or was cancelled."} Don't release the goods.
+      </p>
+    );
+  return null;
+}
+
+const toLocalInput = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+
+/** Collection and delivery times from deliverySchedule, for buyer and seller. Carrier tracking is shown separately. */
+export function ScheduleSummary({ schedule, pickup }: { schedule: SellerSubOrderDto["deliverySchedule"]; pickup: boolean }) {
+  if (!schedule) return null;
+  const rows: [string, string][] = [];
+  const range = (a: string | null, b: string | null) => `${formatDateTime(a)} – ${formatDateTime(b)}`;
+  if (schedule.confirmedCollectionAppointmentUtc) rows.push([pickup ? "Collection time" : "Freight pickup time", formatDateTime(schedule.confirmedCollectionAppointmentUtc)]);
+  else if (schedule.requestedCollectionWindowStartUtc) rows.push([pickup ? "Collection window" : "Freight pickup window", range(schedule.requestedCollectionWindowStartUtc, schedule.requestedCollectionWindowEndUtc)]);
+  if (schedule.confirmedDeliveryAppointmentUtc) rows.push(["Delivery time", formatDateTime(schedule.confirmedDeliveryAppointmentUtc)]);
+  else if (schedule.requestedDeliveryWindowStartUtc) rows.push(["Delivery window", range(schedule.requestedDeliveryWindowStartUtc, schedule.requestedDeliveryWindowEndUtc)]);
+  if (!rows.length) return null;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+      {rows.map(([k, v]) => (
+        <React.Fragment key={k}>
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="text-foreground">{v}</dd>
+        </React.Fragment>
+      ))}
+      {schedule.requiresCarrierReconciliation && <dd className="col-span-2 text-xs text-muted-foreground">StockOut is re-checking this time with the carrier.</dd>}
+    </dl>
+  );
+}
+
+const SCHEDULE_CLOSED = ["COLLECTED", "IN_TRANSIT", "DELIVERED"];
+
+/** Seller sets the collection window (PUT delivery-schedule). The delivery appointment is StockOut's, never the seller's. */
+export function SellerCollectionSchedule({ sellerId, sub }: { sellerId: string; sub: SellerSubOrderDto }) {
+  const qc = useQueryClient();
+  const sch = sub.deliverySchedule;
+  const [open, setOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [start, setStart] = React.useState("");
+  const [end, setEnd] = React.useState("");
+  const [reason, setReason] = React.useState("");
+  if (!inFulfilment(sub) || SCHEDULE_CLOSED.some((x) => statusIs(sub.fulfillmentStatus, x))) return <ScheduleSummary schedule={sch} pickup={isPickup(sub)} />;
+
+  const begin = () => {
+    setStart(toLocalInput(sch?.requestedCollectionWindowStartUtc));
+    setEnd(toLocalInput(sch?.requestedCollectionWindowEndUtc));
+    setReason("");
+    setError(null);
+    setOpen(true);
+  };
+  const badRange = !!start && !!end && new Date(start) >= new Date(end);
+  const save = async () => {
+    if (busy) return;
+    if (!start || !end || badRange || !reason.trim()) {
+      setError(!start || !end ? "Choose when the window starts and ends." : badRange ? LIFECYCLE_MESSAGES.INVALID_COLLECTION_WINDOW : LIFECYCLE_MESSAGES.CHANGE_REASON_REQUIRED);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await sellerFulfilmentService.updateSchedule(sellerId, sub.subOrderId, {
+        requestedCollectionWindowStartUtc: fromLocalInput(start),
+        requestedCollectionWindowEndUtc: fromLocalInput(end),
+        changeReason: reason.trim(),
+        expectedRowVersion: sub.rowVersion,
+      });
+      setOpen(false);
+      void qc.invalidateQueries({ queryKey: orderKeys.sellerDetail(sellerId, sub.subOrderId) });
+    } catch (e) {
+      const { code, text } = errorText(e);
+      setError(text);
+      if (code && RELOAD.has(code)) void qc.invalidateQueries({ queryKey: orderKeys.sellerDetail(sellerId, sub.subOrderId) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <ScheduleSummary schedule={sch} pickup={isPickup(sub)} />
+      <Button variant="secondary" size="sm" className="w-full" onClick={begin}>
+        <CalendarBlankIcon /> {sch?.requestedCollectionWindowStartUtc ? "Change collection window" : "Set collection window"}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={(o) => !o && setOpen(false)}
+        title="Collection window"
+        description={isPickup(sub) ? "When the buyer can collect the goods from you." : "When StockOut freight can collect the goods from you. This doesn't book a vehicle."}
+        confirmLabel="Save window"
+        tone="primary"
+        loading={busy}
+        onConfirm={() => void save()}
+      >
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="win-start" className="text-sm font-medium text-foreground">
+                From
+              </label>
+              <Input id="win-start" type="datetime-local" className="mt-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="win-end" className="text-sm font-medium text-foreground">
+                To
+              </label>
+              <Input id="win-end" type="datetime-local" className="mt-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="win-reason" className="text-sm font-medium text-foreground">
+              Reason
+            </label>
+            <Input id="win-reason" className="mt-1.5" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="e.g. Warehouse open Sun–Thu, 8am–4pm" />
+          </div>
+          {error && (
+            <p role="alert" className="text-xs text-danger-soft-foreground">
+              {error}
+            </p>
+          )}
+        </div>
+      </ConfirmDialog>
+    </div>
+  );
 }
