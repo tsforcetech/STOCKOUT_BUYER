@@ -55,7 +55,7 @@ describe("bank transfer & cheque checkout (PAYMENT-METHODS-01)", () => {
     expect(screen.getByText(/3 business days/)).toBeInTheDocument();
     await userEvent.click(choice);
     await userEvent.click(screen.getByRole("button", { name: /Place order — pay by bank transfer/ }));
-    expect(await screen.findByText("AE070331234567890123456")).toBeInTheDocument();
+    expect(await screen.findByText("AE07 0331 2345 6789 0123 456")).toBeInTheDocument();
     expect(screen.getByText("BT-77-XYZ")).toBeInTheDocument();
     expect(screen.getByText("Transfers only from a UAE bank.")).toBeInTheDocument();
     const post = calls.find((c) => c.method === "POST")!;
@@ -136,5 +136,13 @@ describe("buyer payment panel for a bank transfer order", () => {
     await userEvent.type(within(form).getByLabelText("Drawn on bank"), "Emirates NBD");
     await userEvent.click(within(form).getByRole("button", { name: "Send proof" }));
     expect(await within(form).findByText(/Post-dated cheques aren't accepted/)).toBeInTheDocument();
+  });
+});
+
+describe("IBAN display", () => {
+  it("groups the IBAN in fours", async () => {
+    const { groupIban } = await import("@/features/orders/non-card-payment");
+    expect(groupIban("AE700030014723821820001")).toBe("AE70 0030 0147 2382 1820 001");
+    expect(groupIban("ae70 0030 0147 2382 1820 001")).toBe("AE70 0030 0147 2382 1820 001");
   });
 });

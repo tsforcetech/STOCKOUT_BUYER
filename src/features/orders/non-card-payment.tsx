@@ -22,6 +22,9 @@ export function uaeTime(iso: string | null | undefined): string {
 const methodName = (m: string | null | undefined) => (m === "CHEQUE" ? "cheque" : "bank transfer");
 
 /** Payment instructions exactly as the server returned them; nothing is filled in by the browser. */
+/** "AE700030014723821820001" → "AE70 0030 0147 2382 1820 001" (the printed form, easier to read and type). */
+export const groupIban = (iban: string) => iban.replace(/\s+/g, "").toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
+
 export function PaymentInstructions({ ins }: { ins: PaymentInstructionsDto }) {
   const cheque = ins.paymentMethod === "CHEQUE";
   const rows: [string, string | null][] = cheque
@@ -34,7 +37,7 @@ export function PaymentInstructions({ ins }: { ins: PaymentInstructionsDto }) {
     : [
         ["Account name", ins.beneficiaryLegalName],
         ["Bank", ins.bankName],
-        ["IBAN", ins.iban],
+        ["IBAN", ins.iban ? groupIban(ins.iban) : null],
         ["Account number", ins.accountNumber],
         ["SWIFT / BIC", ins.swiftBic],
         ["Amount (exactly)", formatMoney(ins.expectedAmount, ins.currency)],
