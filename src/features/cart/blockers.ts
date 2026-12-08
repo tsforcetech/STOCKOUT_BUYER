@@ -64,4 +64,8 @@ export const RESOLVED_AT_CHECKOUT = new Set(["BUYER_ORGANIZATION_REQUIRED", "MUL
 export const IDENTITY_CONFIRMING =
   "Your identity is verified. Checkout hasn't confirmed your account yet; this usually clears within a few minutes. If it doesn't, contact StockOut support.";
 
-export const identityBlockerText = (alreadyVerified: boolean) => (alreadyVerified ? IDENTITY_CONFIRMING : BLOCKER_TEXT.BUYER_IDENTITY_VERIFICATION_REQUIRED);
+export const SELLER_COVERS_BUYING =
+  "Your verified seller account already covers buying, so there's nothing to verify. StockOut is linking it to your buyer account; refresh in a moment. If this stays, contact StockOut support.";
+
+export const identityBlockerText = (alreadyVerified: boolean, viaSeller = false) =>
+  viaSeller ? SELLER_COVERS_BUYING : alreadyVerified ? IDENTITY_CONFIRMING : BLOCKER_TEXT.BUYER_IDENTITY_VERIFICATION_REQUIRED;

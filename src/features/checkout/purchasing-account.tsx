@@ -3,12 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BuildingsIcon, UserIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
-import { useSellerMode } from "@/lib/seller/seller-context";
+import { isVerifiedSellerOwner, useSellerMode } from "@/lib/seller/seller-context";
 import { cartWrite } from "@/lib/cart/server-cart";
 import { commerceCode, commerceErrorMessage } from "@/lib/cart/commerce-errors";
 import { buyerCommerceService } from "@/services/buyer-commerce.service";
 import type { BuyerCartResponse } from "@/api/types/buyer-commerce";
 import { ORGANIZATION_STATUSES } from "@/features/cart/components/buyer-eligibility";
+import { SELLER_COVERS_BUYING } from "@/features/cart/blockers";
 import type { BuyerEligibilityResponse, BuyerProfileDto } from "@/api/types/user-organization";
 
 const ORG_ERRORS: Record<string, string> = {
@@ -38,6 +39,7 @@ export function PurchasingAccount({
 }) {
   const qc = useQueryClient();
   const { sellers } = useSellerMode();
+  const viaSeller = isVerifiedSellerOwner(sellers);
   const [choice, setChoice] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -64,7 +66,7 @@ export function PurchasingAccount({
       setEditing(false);
     } catch (e) {
       const code = commerceCode(e);
-      setError((code && ORG_ERRORS[code]) || commerceErrorMessage(e));
+      setError(code === "BUYER_IDENTITY_VERIFICATION_REQUIRED" && viaSeller ? SELLER_COVERS_BUYING : (code && ORG_ERRORS[code]) || commerceErrorMessage(e));
       if (code === "CART_CONCURRENCY_CONFLICT") {
         const fresh = await qc.fetchQuery({ queryKey: ["buyer", "cart"], queryFn: () => buyerCommerceService.cart() });
         onCartChanged(fresh);

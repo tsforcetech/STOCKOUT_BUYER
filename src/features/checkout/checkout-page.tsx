@@ -35,6 +35,7 @@ import type { AddressOwner } from "@/services/addresses.service";
 import type { CheckoutValidationResult, DeliveryVehicleOptionDto, OrderLinePreviewDto } from "@/api/types/orders";
 import { env } from "@/config/env";
 import { PaymentStep } from "./payment-step";
+import { useIsVerifiedSellerOwner } from "@/lib/seller/seller-context";
 import { BUYER_DELIVERY_MODE } from "@/lib/orders/order-placement";
 
 /**
@@ -88,6 +89,7 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
   const canBuy = !!e && e.canPurchase && e.eligible && !buyerBlocker;
   const p = profile.data;
   const notFound = isApiError(profile.error) && profile.error.code === "MARKETPLACE_BUYER_NOT_FOUND";
+  const viaSeller = useIsVerifiedSellerOwner();
   return (
     <section className={sectionCls} aria-labelledby="co-buyer">
       <SectionTitle
@@ -110,7 +112,7 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
           <span>
             {buyerBlocker
               ? buyerBlocker.code === "BUYER_IDENTITY_VERIFICATION_REQUIRED"
-                ? identityBlockerText(!!e && e.canPurchase && e.verificationStatus === "VERIFIED")
+                ? identityBlockerText(!!e && e.canPurchase && e.verificationStatus === "VERIFIED", viaSeller)
                 : blockerText(buyerBlocker)
               : elig.error
                 ? DENIED.UNAVAILABLE
@@ -135,6 +137,10 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
               <Skeleton className="h-9 w-2/3" />
               <Skeleton className="h-9 w-1/2" />
             </div>
+          ) : notFound && viaSeller ? (
+            <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <CheckCircleIcon className="size-4 text-success" weight="fill" aria-hidden /> Covered by your verified seller account
+            </p>
           ) : notFound ? (
             <div className="text-sm">
               <p className="flex items-center gap-2 font-medium text-foreground">
@@ -148,7 +154,7 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
           ) : profile.error ? (
             <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
           ) : p ? (
-            <BuyerDetails p={p} />
+            <BuyerDetails p={p} viaSeller={viaSeller} />
           ) : null}
         </div>
       </div>
@@ -157,10 +163,14 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
 }
 
 /** Account holder and the company facts on file. Only what exists is listed: no "not provided" rows. */
-function BuyerDetails({ p }: { p: BuyerProfileDto }) {
-  const verified = p.verificationStatus === "VERIFIED" && !p.requiresReverification;
+function BuyerDetails({ p, viaSeller = false }: { p: BuyerProfileDto; viaSeller?: boolean }) {
+  // A verified seller owner is never sent to identity verification at buy time (owner decision 8 Dec).
+  const coveredBySeller = viaSeller && p.verificationStatus !== "VERIFIED" && p.verificationStatus !== "SUSPENDED" && !p.requiresReverification;
+  const verified = coveredBySeller || (p.verificationStatus === "VERIFIED" && !p.requiresReverification);
   const reviewing = p.verificationStatus === "SUBMITTED" || p.verificationStatus === "UNDER_REVIEW";
-  const idLabel = p.requiresReverification
+  const idLabel = coveredBySeller
+    ? "Verified via your seller account"
+    : p.requiresReverification
     ? "Verification required again"
     : verified
       ? p.isVerificationReused
@@ -358,10 +368,11 @@ function PaymentSection({ payment }: { payment?: React.ComponentProps<typeof Pay
 }
 
 function GeneralBlocker({ code, text }: { code: string; text: string }) {
+  const viaSeller = useIsVerifiedSellerOwner();
   return (
     <li className="rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning-soft-foreground">
-      {text}
-      {code === "BUYER_IDENTITY_VERIFICATION_REQUIRED" && (
+      {code === "BUYER_IDENTITY_VERIFICATION_REQUIRED" && viaSeller ? identityBlockerText(false, true) : text}
+      {code === "BUYER_IDENTITY_VERIFICATION_REQUIRED" && !viaSeller && (
         <Link to="/account/verification" className="mt-1 block font-medium underline underline-offset-2">
           Verify my identity
         </Link>

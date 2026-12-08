@@ -61,6 +61,15 @@ describe("Stage 8A.2 server cart", () => {
     expect(screen.getByRole("button", { name: /Proceed to checkout/ })).toBeDisabled();
   });
 
+  it("never asks a verified seller owner to verify identity at buy time", async () => {
+    signIn();
+    const seller = { sellerId: S1, sellerType: "BUSINESS", displayName: "My Co", status: "ACTIVE", verificationStatus: "VERIFIED", onboardingStatus: "APPROVED", isOwner: true };
+    mockFetch([...sessionRoutes([seller]), cartRoute(() => ({ body: cart() })), empty, wishIds]);
+    page(<CartPage />, "/cart");
+    expect(await screen.findByText(/verified seller account already covers buying/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Verify my identity" })).not.toBeInTheDocument();
+  });
+
   it("sends the cart rowVersion as a quoted If-Match (when enabled) and reloads the cart after a concurrency conflict", async () => {
     signIn();
     let gets = 0;

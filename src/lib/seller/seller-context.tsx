@@ -49,3 +49,16 @@ export function useSellerMode(): SellerModeValue {
 export function sellerCanList(s: SellerContextResponse | null): boolean {
   return !!s && s.status === "ACTIVE";
 }
+
+/**
+ * True when the user owns an active, verified seller company. Owner decision (8 Dec): such users are
+ * never asked to verify again to buy; the server reuses the seller's verification for the buyer account.
+ */
+export function isVerifiedSellerOwner(sellers: readonly SellerContextResponse[] | null | undefined): boolean {
+  return !!sellers?.some((s) => s.isOwner && s.status === "ACTIVE" && s.verificationStatus === "VERIFIED");
+}
+
+export function useIsVerifiedSellerOwner(): boolean {
+  const { actor } = useAuth();
+  return isVerifiedSellerOwner(actor?.sellerContexts);
+}
