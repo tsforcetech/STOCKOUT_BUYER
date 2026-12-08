@@ -129,8 +129,9 @@ function page(template: string, seo: SeoInput, body: string): string {
     .replace(/<link rel="canonical"[^>]*>\s*/i, "")
     .replace(/<script type="application\/ld\+json"[\s\S]*?<\/script>\s*/gi, "");
   html = html.replace("</head>", `    ${head(seo)}\n  </head>`);
-  // Readable content inside #root: crawlers and previews see it; the app replaces it when it starts.
-  return html.replace(/<div id="root">[\s\S]*<\/div>\s*<\/body>/i, `<div id="root">${body}</div>\n  </body>`);
+  // Readable content inside #root for crawlers and link previews. The startup splash from index.html stays in front of
+  // it (a fixed, full-screen layer), so visitors see the loading icon, not unstyled text, until the app replaces both.
+  return html.replace(/<div id="root">([\s\S]*)<\/div>\s*<\/body>/i, (_m, splash: string) => `<div id="root">${splash.trimEnd()}\n${body}</div>\n  </body>`);
 }
 
 const shell = (inner: string) =>
