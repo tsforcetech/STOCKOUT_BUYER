@@ -2,7 +2,6 @@ import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CaretRightIcon, CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
 import { SectionCard } from "@/components/common/section-card";
-import { Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/utils/cn";
 import { sellerListingsService } from "@/services/seller-listings.service";
 import type { SellerContextResponse } from "@/api/types/user-organization";
@@ -75,25 +74,19 @@ export function NextSteps({ seller, listingCount, listingCountLoading }: { selle
   ];
   const loading = listingCountLoading || (seller.isOwner && stripe.isLoading) || (canList && corrections.isLoading);
   const left = steps.filter((s) => !s.done).length;
+  // Once everything is done the checklist goes away and the home page leads with orders. It comes back by itself if a
+  // step reopens (e.g. a new inspector proposal or a payout account that needs attention).
+  if (loading || left === 0) return null;
 
   return (
     <SectionCard>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-heading text-lg font-bold text-foreground">{left === 0 && !loading ? "You're all set" : "Next steps"}</h2>
-        {!loading && (
-          <p className="text-sm text-muted-foreground">
-            {steps.length - left} of {steps.length} done
-          </p>
-        )}
+        <h2 className="font-heading text-lg font-bold text-foreground">Next steps</h2>
+        <p className="text-sm text-muted-foreground">
+          {steps.length - left} of {steps.length} done
+        </p>
       </div>
-      {loading ? (
-        <div className="space-y-2">
-          {steps.map((s) => (
-            <Skeleton key={s.key} className="h-14 w-full" />
-          ))}
-        </div>
-      ) : (
-        <ol className="space-y-2" aria-label="Next steps">
+      <ol className="space-y-2" aria-label="Next steps">
           {steps.map((s) => (
             <li key={s.key}>
               <Link
@@ -121,7 +114,6 @@ export function NextSteps({ seller, listingCount, listingCountLoading }: { selle
             </li>
           ))}
         </ol>
-      )}
     </SectionCard>
   );
 }

@@ -16,6 +16,7 @@ import { LISTING_STATUS_LABELS } from "./lib/listing";
 import { ListingAccessNotice, canManageListings } from "./components/listing-access-notice";
 import { VerificationCard } from "./components/verification-card";
 import { NextSteps } from "./components/next-steps";
+import { OrdersFocus } from "./components/orders-focus";
 import { sellerErrorMessage } from "./lib/errors";
 import { sellerKeys, useActiveSeller, useCategoryIndex, useSellerAccount } from "./lib/queries";
 
@@ -61,7 +62,7 @@ export default function SellerDashboardPage() {
       <PageHeader
         eyebrow="Seller portal"
         title={`Welcome${seller.displayName ? `, ${seller.displayName}` : ""}`}
-        description="What to do next, and your listings at a glance."
+        description="Your orders first, then your listings at a glance."
         actions={
           enabled && (
             <Button asChild variant="action">
@@ -74,8 +75,13 @@ export default function SellerDashboardPage() {
       />
       <div className="space-y-4">
         <NextSteps seller={seller} listingCount={enabled ? counts[0].data?.totalCount : undefined} listingCountLoading={enabled && counts[0].isLoading} />
-        <VerificationCard seller={account.data} isLoading={account.isLoading} error={account.error} onRetry={() => void account.refetch()} />
+        {/* Verified and active is the normal state: only show the card when something needs attention. */}
+        {!(account.data?.verificationStatus === "VERIFIED" && account.data.status !== "SUSPENDED") && !(account.isLoading && seller.verificationStatus === "VERIFIED") && (
+          <VerificationCard seller={account.data} isLoading={account.isLoading} error={account.error} onRetry={() => void account.refetch()} />
+        )}
         <ListingAccessNotice seller={seller} />
+        <OrdersFocus sellerId={sellerId} />
+        <h2 className="pt-2 font-heading text-lg font-bold text-foreground">Listings</h2>
         <StatCards items={stats} className="grid-cols-2" />
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
