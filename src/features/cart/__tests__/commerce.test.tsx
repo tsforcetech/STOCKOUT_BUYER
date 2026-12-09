@@ -44,6 +44,23 @@ const empty = { method: "GET", path: "/api/v1/buyer/cart/saved-items", respond: 
 const wishIds = { method: "GET", path: "/api/v1/buyer/wishlist", respond: () => ({ body: { wishlistId: "w", buyerId: "u-1", totalItems: 0, pageNumber: 1, pageSize: 100, items: [] } }) };
 
 describe("Stage 8A.2 server cart", () => {
+  it("v1.4: flags a seller group the server says can't be delivered (modes from the API, not computed)", async () => {
+    signIn();
+    const groups = [{ sellerId: S1, sellerDisplayName: "Gulf Valves LLC", groupSubtotal: 440, deliveryEligible: false, selfCollectionEligible: true, availableDeliveryModes: ["SELF_COLLECTION"], items: [line()] }];
+    mockFetch([...sessionRoutes([]), cartRoute(() => ({ body: cart({ sellerGroups: groups }) })), empty, wishIds]);
+    page(<CartPage />, "/cart");
+    expect(await screen.findByText(/This seller offers collection only for these items/)).toBeInTheDocument();
+  });
+
+  it("v1.4: no delivery notice when the server offers StockOut delivery", async () => {
+    signIn();
+    const groups = [{ sellerId: S1, sellerDisplayName: "Gulf Valves LLC", groupSubtotal: 440, availableDeliveryModes: ["SELF_COLLECTION", "PLATFORM_ARRANGED_DELIVERY"], items: [line()] }];
+    mockFetch([...sessionRoutes([]), cartRoute(() => ({ body: cart({ sellerGroups: groups }) })), empty, wishIds]);
+    page(<CartPage />, "/cart");
+    expect(await screen.findByText("Gulf Valves LLC")).toBeInTheDocument();
+    expect(screen.queryByText(/collection only/)).not.toBeInTheDocument();
+  });
+
   it("shows seller groups, price change, short stock without reducing the quantity, API VAT rate and the verification blocker", async () => {
     signIn();
     mockFetch([...sessionRoutes([]), cartRoute(() => ({ body: cart() })), empty, wishIds]);
@@ -53,9 +70,8 @@ describe("Stage 8A.2 server cart", () => {
     expect(screen.getByText(/Only 2 available/)).toBeInTheDocument();
     expect(screen.getByRole("spinbutton", { name: "Quantity" })).toHaveValue(4); // never silently reduced
     expect(screen.getByText("Estimated VAT (7.5%)")).toBeInTheDocument(); // rate from the API, not a hardcoded 5%
-    // Freight shown before checkout: AED 10 once per order, included in the estimate (473 + 10).
-    expect(screen.getByText("Freight delivery (incl. VAT)")).toBeInTheDocument();
-    expect(screen.getByText(/AED\s?483\.00/)).toBeInTheDocument();
+    // v1.4: no fixed delivery before checkout; the estimate is the server's own total.
+    expect(screen.getAllByText(/AED\s?473\.00/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Agreed with seller/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Verify my identity" })).toHaveAttribute("href", "/account/verification");
     expect(screen.getByRole("button", { name: /Proceed to checkout/ })).toBeDisabled();

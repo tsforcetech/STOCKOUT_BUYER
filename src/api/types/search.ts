@@ -206,6 +206,11 @@ export interface ListingSearchCard {
   gradeName: string | null;
   pricingMode: string;
   basePrice: number;
+  /** v1.4 L4 (authoritative published values; legacy listings return null / true). */
+  compareAtPrice?: number | null;
+  minOrderQty?: number | null;
+  selfCollectionEligible?: boolean;
+  deliveryEligible?: boolean;
   currency: string;
   quantityUnitId: Guid | null;
   quantityUnitName: string | null;

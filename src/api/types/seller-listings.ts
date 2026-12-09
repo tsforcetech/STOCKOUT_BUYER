@@ -411,6 +411,17 @@ export interface CreateListingDraftRequest {
   currency: string;
   description?: string | null;
   basePrice: number;
+  /** v1.4 L4 fields (CL069). Decimals; null = not set. selfCollection/delivery null on legacy = treated as true. */
+  compareAtPrice?: number | null;
+  minOrderQty?: number | null;
+  weightPerUnitKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  selfCollectionEligible?: boolean | null;
+  deliveryEligible?: boolean | null;
+  /** Private: never shown on the public listing. Max 500. */
+  collectionInstructions?: string | null;
   brandId?: Guid | null;
   conditionId?: Guid | null;
   gradeId?: Guid | null;
@@ -437,6 +448,17 @@ export interface UpdateListingDraftRequest {
   pricingMode: PricingMode;
   currency: string;
   basePrice: number;
+  /** v1.4 L4 fields (CL069). Decimals; null = not set. selfCollection/delivery null on legacy = treated as true. */
+  compareAtPrice?: number | null;
+  minOrderQty?: number | null;
+  weightPerUnitKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  selfCollectionEligible?: boolean | null;
+  deliveryEligible?: boolean | null;
+  /** Private: never shown on the public listing. Max 500. */
+  collectionInstructions?: string | null;
   brandId: Guid | null;
   conditionId: Guid | null;
   gradeId: Guid | null;
@@ -463,6 +485,17 @@ export interface ListingVersionDto {
   pricingMode: PricingMode;
   currency: string;
   basePrice: number;
+  /** v1.4 L4 fields (CL069). Decimals; null = not set. selfCollection/delivery null on legacy = treated as true. */
+  compareAtPrice?: number | null;
+  minOrderQty?: number | null;
+  weightPerUnitKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  selfCollectionEligible?: boolean | null;
+  deliveryEligible?: boolean | null;
+  /** Private: never shown on the public listing. Max 500. */
+  collectionInstructions?: string | null;
   brandId: Guid | null;
   conditionId: Guid | null;
   gradeId: Guid | null;
@@ -950,6 +983,11 @@ export interface PublicListingDetailResponse {
   description: string | null;
   pricingMode: PricingMode;
   basePrice: number;
+  /** v1.4 L4 (authoritative published values; legacy listings return null / true). */
+  compareAtPrice?: number | null;
+  minOrderQty?: number | null;
+  selfCollectionEligible?: boolean;
+  deliveryEligible?: boolean;
   currency: string;
   quantityUnitId: Guid | null;
   quantityUnitName: string | null;

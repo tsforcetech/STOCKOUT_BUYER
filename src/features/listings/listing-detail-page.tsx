@@ -204,6 +204,8 @@ export default function ListingDetailPage() {
     imageUrl: images[0]?.cdnUrl ?? null,
     sellableQuantity: l.sellableQuantity,
     isAvailable: l.isAvailable,
+    minOrderQty: l.minOrderQty ?? null,
+    deliveryEligible: l.deliveryEligible ?? null,
   };
   const specs = (
     [
@@ -271,6 +273,11 @@ export default function ListingDetailPage() {
             <p className="mt-3 font-heading text-3xl font-bold text-foreground">
               {formatMoney(l.basePrice, l.currency)}
               {unit && <span className="ml-1 font-sans text-base font-normal text-muted-foreground">per {unit}</span>}
+              {l.compareAtPrice != null && l.compareAtPrice > l.basePrice && (
+                <s className="ml-2 font-sans text-base font-normal text-muted-foreground" aria-label={`Was ${formatMoney(l.compareAtPrice, l.currency)}`}>
+                  {formatMoney(l.compareAtPrice, l.currency)}
+                </s>
+              )}
             </p>
 
             <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">

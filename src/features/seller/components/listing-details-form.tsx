@@ -22,6 +22,11 @@ const CODE_FIELD: Record<string, Path<ListingFormValues>> = {
   MARKETPLACE_LISTING_UNIT_INVALID: "quantityUnitId",
   MARKETPLACE_INVENTORY_UNIT_CHANGE_BLOCKED: "quantityUnitId",
   MARKETPLACE_LISTING_LOCATION_INVALID: "city",
+  MARKETPLACE_LISTING_COMPARE_AT_PRICE_INVALID: "compareAtPrice",
+  MARKETPLACE_LISTING_MIN_ORDER_QTY_INVALID: "minOrderQty",
+  MARKETPLACE_LISTING_MIN_ORDER_QTY_PRECISION_EXCEEDED: "minOrderQty",
+  MARKETPLACE_LISTING_DIMENSIONS_INVALID: "weightPerUnitKg",
+  MARKETPLACE_LISTING_COLLECTION_INSTRUCTIONS_TOO_LONG: "collectionInstructions",
 };
 
 interface Props {
@@ -46,9 +51,9 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
   const form = useForm<ListingFormValues>({ resolver: zodResolver(listingFormSchema), defaultValues });
   const req = useListingRequirements(categoryId);
   const errors = form.formState.errors;
-  const [conditionId, pricingMode, basePrice, expiresAt, brandId, quantityUnitId] = useWatch({
+  const [conditionId, pricingMode, basePrice, expiresAt, brandId, quantityUnitId, collectionInstructions] = useWatch({
     control: form.control,
-    name: ["conditionId", "pricingMode", "basePrice", "expiresAt", "brandId", "quantityUnitId"],
+    name: ["conditionId", "pricingMode", "basePrice", "expiresAt", "brandId", "quantityUnitId", "collectionInstructions"],
   });
 
   const brands = (req.data?.brands ?? []).map((b) => ({ id: b.brandId, label: b.name }));
@@ -142,6 +147,12 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
             <FormField label="Currency" htmlFor="currency" required error={errors.currency?.message}>
               <Input maxLength={L.CURRENCY_LENGTH} className="uppercase" {...form.register("currency")} />
             </FormField>
+            <FormField label="Compare-at price" htmlFor="compareAtPrice" error={errors.compareAtPrice?.message} hint="Optional. Shown crossed out next to your price; must be higher.">
+              <Input inputMode="decimal" placeholder="0.00" {...form.register("compareAtPrice")} />
+            </FormField>
+            <FormField label="Minimum order" htmlFor="minOrderQty" error={errors.minOrderQty?.message} hint="Optional. Buyers can't order less than this, in your quantity unit.">
+              <Input inputMode="decimal" placeholder="e.g. 5" {...form.register("minOrderQty")} />
+            </FormField>
           </div>
         </section>
 
@@ -216,6 +227,46 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
               </FormField>
             </div>
           )}
+        </section>
+
+        <section aria-labelledby="fulfilment-heading" className="space-y-4">
+          <div>
+            <h3 id="fulfilment-heading" className="font-heading text-base font-bold text-foreground">
+              Delivery &amp; collection
+            </h3>
+            <p className="text-sm text-muted-foreground">Size and weight of one unit help price delivery. Leave any you don't know empty.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-4">
+            <FormField label="Weight per unit (kg)" htmlFor="weightPerUnitKg" error={errors.weightPerUnitKg?.message}>
+              <Input inputMode="decimal" {...form.register("weightPerUnitKg")} />
+            </FormField>
+            <FormField label="Length (cm)" htmlFor="lengthCm" error={errors.lengthCm?.message}>
+              <Input inputMode="decimal" {...form.register("lengthCm")} />
+            </FormField>
+            <FormField label="Width (cm)" htmlFor="widthCm" error={errors.widthCm?.message}>
+              <Input inputMode="decimal" {...form.register("widthCm")} />
+            </FormField>
+            <FormField label="Height (cm)" htmlFor="heightCm" error={errors.heightCm?.message}>
+              <Input inputMode="decimal" {...form.register("heightCm")} />
+            </FormField>
+          </div>
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input type="checkbox" className="size-4 accent-current" {...form.register("deliveryEligible")} /> Delivery available
+            </label>
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input type="checkbox" className="size-4 accent-current" {...form.register("selfCollectionEligible")} /> Buyers can collect from me
+            </label>
+            {errors.deliveryEligible?.message && <p className="text-xs text-danger-soft-foreground" role="alert">{errors.deliveryEligible.message}</p>}
+          </div>
+          <FormField
+            label="Collection instructions"
+            htmlFor="collectionInstructions"
+            error={errors.collectionInstructions?.message}
+            hint={`Private: not shown on the public listing. ${collectionInstructions.length}/500`}
+          >
+            <Textarea rows={3} maxLength={500} {...form.register("collectionInstructions")} />
+          </FormField>
         </section>
 
         <section aria-labelledby="location-heading" className="space-y-4">

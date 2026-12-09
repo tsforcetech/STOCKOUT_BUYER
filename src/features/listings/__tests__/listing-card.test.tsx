@@ -43,9 +43,24 @@ describe("listing card: add to cart", () => {
     expect(screen.queryByRole("button", { name: /to cart/ })).not.toBeInTheDocument();
   });
 
-  it("shows the AED 10 delivery under the price", () => {
+  it("shows no fixed delivery price under the price (v1.4: quoted at checkout)", () => {
     mockFetch([]);
     at(<ListingCard item={item()} />);
-    expect(screen.getByText(/\+ AED\s?10\.00 delivery/)).toBeInTheDocument();
+    expect(screen.queryByText(/AED\s?10\.00 delivery/)).not.toBeInTheDocument();
+  });
+
+  it("v1.4: a decimal minimum order adds the next whole quantity, and '−' at the minimum removes", async () => {
+    mockFetch([]);
+    at(<ListingCard item={item({ minOrderQty: 3.5, sellableQuantity: 10 })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add 4 UPVC Tee 6in to cart (minimum order)" }));
+    const group = await screen.findByRole("group", { name: "UPVC Tee 6in quantity in cart" });
+    expect(group).toHaveTextContent("4");
+    expect(screen.getByRole("button", { name: "Remove UPVC Tee 6in from cart" })).toBeInTheDocument();
+  });
+
+  it("v1.4: hides the cart button when the stock is below the minimum order", () => {
+    mockFetch([]);
+    at(<ListingCard item={item({ minOrderQty: 5, sellableQuantity: 2 })} />);
+    expect(screen.queryByRole("button", { name: /to cart/ })).not.toBeInTheDocument();
   });
 });

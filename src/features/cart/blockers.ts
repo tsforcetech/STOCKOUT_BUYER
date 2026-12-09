@@ -43,6 +43,11 @@ export const BLOCKER_TEXT: Record<string, string> = {
   FREIGHT_CURRENCY_UNSUPPORTED: "Delivery can only be priced in AED.",
   COM_DEL_MIXED_MODES_UNSUPPORTED: "All sellers in one order must use the same delivery option. Choose one delivery option for the whole order.",
   FREIGHT_MULTI_SELLER_ALLOCATION_UNAPPROVED: "Orders from more than one seller can't be delivered together yet. Order from one seller at a time.",
+  // v1.4 fulfilment modes: each listing says whether it can be delivered and/or collected; the server decides.
+  FULFILMENT_CONFLICTING_LISTING_MODES: "Some items from one seller can only be delivered and others only collected, so they can't be in one order. Order them separately.",
+  FULFILMENT_NO_ELIGIBLE_MODE: "An item can't be delivered or collected right now. Remove it or save it for later.",
+  FULFILMENT_DELIVERY_NOT_ELIGIBLE: "Delivery isn't available for some items in your cart. Remove them or save them for later.",
+  FULFILMENT_SELF_COLLECTION_NOT_ELIGIBLE: "Collection from the seller isn't available for some items in your cart.",
   // BE-12: a temporary outage of the company check. Never a reason to re-verify identity.
   BUYER_ELIGIBILITY_UNAVAILABLE: "We couldn't confirm your company's buying access right now. Please try again in a moment.",
 };

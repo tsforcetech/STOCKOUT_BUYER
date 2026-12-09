@@ -226,6 +226,10 @@ export interface SellerSubOrderPreviewDto {
   selectedVehicleId?: number | null;
   deliveryFeeSubtotal?: number;
   deliveryVatAmount?: number;
+  /** v1.4: modes the server offers for this seller group. */
+  selfCollectionEligible?: boolean;
+  deliveryEligible?: boolean;
+  availableDeliveryModes?: string[];
   lines: OrderLinePreviewDto[];
 }
 

@@ -52,8 +52,6 @@ export default defineConfig(({ mode }) => {
       include: ["src/**/*.test.{ts,tsx}"],
       css: false,
       testTimeout: 20_000,
-      // Match the live deploy: AED 10 fixed delivery shown before checkout (VITE_FREIGHT_FIXED_AED in the workflows).
-      env: { VITE_FREIGHT_FIXED_AED: "10" },
     },
   };
 });

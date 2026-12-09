@@ -1,20 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { FREIGHT_FEE_AED } from "../freight";
 
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.resetModules();
-});
-
-describe("pre-checkout delivery figure (delivery pricing handoff 30 Nov)", () => {
-  it("shows the fixed AED price when the deploy sets one", async () => {
-    vi.stubEnv("VITE_FREIGHT_FIXED_AED", "10");
-    vi.resetModules();
-    expect((await import("../freight")).FREIGHT_FEE_AED).toBe(10);
-  });
-
-  it("has no flat price when delivery is quoted per order", async () => {
-    vi.stubEnv("VITE_FREIGHT_FIXED_AED", "");
-    vi.resetModules();
-    expect((await import("../freight")).FREIGHT_FEE_AED).toBeNull();
+describe("pre-checkout delivery figure (v1.4)", () => {
+  it("has no flat price: the hardcoded AED 10 is gone and delivery comes only from the checkout quote", () => {
+    expect(FREIGHT_FEE_AED).toBeNull();
   });
 });

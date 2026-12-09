@@ -53,12 +53,22 @@ export interface BuyerCartItemResponse {
   itemState: CartItemState;
   statusMessage: string | null;
   lineSubtotal: number;
+  /** v1.4: listing fulfilment flags (server-computed). */
+  selfCollectionEligible?: boolean;
+  deliveryEligible?: boolean;
 }
+
+/** v1.4 checkout selections the server offers for a seller group. */
+export type AvailableDeliveryMode = "SELF_COLLECTION" | "PLATFORM_ARRANGED_DELIVERY" | string;
 
 export interface CartSellerGroupDto {
   sellerId: Guid;
   sellerDisplayName: string | null;
   groupSubtotal: number;
+  /** v1.4: group-level flags and the modes the server offers. Consumed as returned; never recomputed locally. */
+  selfCollectionEligible?: boolean;
+  deliveryEligible?: boolean;
+  availableDeliveryModes?: AvailableDeliveryMode[];
   items: BuyerCartItemResponse[];
 }
 

@@ -58,6 +58,17 @@ function MergeBanner() {
   );
 }
 
+
+/**
+ * v1.4: the server lists the checkout options per seller group. Buyers check out with StockOut delivery only
+ * (PLATFORM_ARRANGED_DELIVERY), so a group whose returned modes omit it is flagged. The server stays the authority
+ * at checkout; an absent list (older API) shows nothing.
+ */
+function deliveryUnavailable(g: { availableDeliveryModes?: string[] }) {
+  if (!g.availableDeliveryModes) return false;
+  return !g.availableDeliveryModes.includes("PLATFORM_ARRANGED_DELIVERY");
+}
+
 export function ServerQty({ item, disabled, onChange, size = "md" }: { item: BuyerCartItemResponse; disabled: boolean; onChange: (q: number) => void; size?: "sm" | "md" }) {
   const sm = size === "sm";
   const [draft, setDraft] = React.useState(String(item.quantity));
@@ -147,7 +158,7 @@ function Summary({ cart, onClear, busy }: { cart: BuyerCartResponse; onClear: ()
   const codes = new Set(blockers.map((b) => b.code));
   const mixed = codes.has("MIXED_CURRENCY_NOT_SUPPORTED");
   const noTax = codes.has("TAX_RATE_UNAVAILABLE");
-  // Freight is AED 10 gross once per order (owner decision 22 Nov); checkout confirms it from the server.
+  // Delivery is priced by the server at checkout.
   const freight = cart.itemCount > 0 && showsFreight(cart.currency) && FREIGHT_FEE_AED != null ? FREIGHT_FEE_AED : 0;
   const quotedAtCheckout = cart.itemCount > 0 && showsFreight(cart.currency) && FREIGHT_FEE_AED == null;
   // Generic (cart-wide) blockers are listed here; item-specific ones are shown on their line.
@@ -337,6 +348,11 @@ export function ServerCartPage() {
                     </span>
                     <span className="text-muted-foreground">{formatMoney(g.groupSubtotal, cart.currency)}</span>
                   </header>
+                  {deliveryUnavailable(g) && (
+                    <p className="border-b border-border bg-warning-soft px-4 py-2 text-sm text-warning-soft-foreground" role="note">
+                      {g.availableDeliveryModes?.length ? "This seller offers collection only for these items, so StockOut delivery isn't available for them." : "These items can't be delivered or collected together. Remove some or order them separately."}
+                    </p>
+                  )}
                   <ul className="divide-y divide-border">
                     {g.items.map((item) => (
                       <CartLine

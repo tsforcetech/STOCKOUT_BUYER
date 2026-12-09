@@ -458,6 +458,9 @@ export function OrderSummary({
               {pending === "vehicle" ? "Choose a vehicle" : pending === "address" || freight == null ? "Choose an address" : formatMoney(freight, r.currency)}
             </dd>
           </div>
+          {freight != null && !pending && r.deliveryProvider && r.deliveryProvider !== "NONE" && (
+            <p className="text-right text-xs text-muted-foreground">Delivery by {r.deliveryProvider.charAt(0) + r.deliveryProvider.slice(1).toLowerCase()}</p>
+          )}
           {perSeller &&
             perSeller.map((g) => (
               <div key={g.sellerId} className="flex justify-between pl-3 text-xs text-muted-foreground">
@@ -596,7 +599,7 @@ export default function CheckoutPage() {
   const [vehicle, setVehicle] = React.useState<{ type: string; id: number } | null>(null);
   React.useEffect(() => setVehicle(null), [deliveryAddressId]);
   const readiness = useQuery({
-    // With the chosen address the server adds freight (AED 10 gross) and checks the address map pin (handoff 22 Nov).
+    // With the chosen address the server prices delivery and checks the address map pin.
     queryKey: [...orderKeys.readiness(reviewed?.rowVersion, deliveryAddressId), vehicle?.id ?? null],
     queryFn: ({ signal }) =>
       deliveryAddressId && vehicle
@@ -705,7 +708,7 @@ export default function CheckoutPage() {
   );
 }
 
-/** Gross delivery the buyer pays: the Porter quote (+10%) when the server gives one, else fee + VAT (fixed AED 10). */
+/** Gross delivery the buyer pays, from the server quote: customerDeliveryCharge when given, else fee + VAT (AED 0 under the current zero-freight policy). */
 export function deliveryGross(r: CheckoutValidationResult): number {
   return r.customerDeliveryCharge != null && r.customerDeliveryCharge > 0 ? r.customerDeliveryCharge : (r.deliveryFeeSubtotal ?? 0) + (r.deliveryVatAmount ?? 0);
 }

@@ -23,7 +23,17 @@ export interface AddToCartListing {
   imageUrl: string | null;
   sellableQuantity: number;
   isAvailable: boolean;
+  /** v1.4: seller's minimum order (may be a decimal). null/absent = no minimum. The server is the authority. */
+  minOrderQty?: number | null;
+  /** v1.4: false when the seller can't deliver this listing (legacy null treated as true). */
+  deliveryEligible?: boolean | null;
 }
+
+/**
+ * Smallest whole quantity that meets a (possibly decimal) minimum: quantity stays a whole number, and a decimal
+ * minimum is compared without truncation (minimum 3.5 → 4). 1 when there is no minimum.
+ */
+export const minWholeQuantity = (minOrderQty?: number | null) => (minOrderQty && minOrderQty > 1 ? Math.ceil(minOrderQty - 1e-9) : 1);
 
 /** True when the signed-in user belongs to the seller that owns this listing (sellers can't buy their own stock). */
 export function useOwnListing(sellerId: string): boolean {
@@ -85,13 +95,16 @@ function useInCartQuantity(listingId: string): number | null {
 export function AddToCart({ listing }: { listing: AddToCartListing }) {
   const cart = useCart();
   const own = useOwnListing(listing.sellerId);
-  const [qty, setQty] = React.useState(1);
+  const minQty = minWholeQuantity(listing.minOrderQty);
+  const [qty, setQty] = React.useState(minQty);
   const [justAdded, setJustAdded] = React.useState(false);
   const inCartQty = useInCartQuantity(listing.listingId);
   const { add: addToCart, busy, limitReached } = useAddToCart(listing);
   const max = listing.sellableQuantity;
   const canBuy = listing.isAvailable && max > 0 && listing.basePrice !== null && listing.basePrice > 0 && !!listing.currency;
-  const step = (d: number) => setQty((q) => clampQuantity(q + d, max));
+  const clamp = (q: number) => Math.max(minQty, clampQuantity(q, max));
+  const step = (d: number) => setQty((q) => clamp(q + d));
+  const belowMinimum = minQty > Math.floor(max);
 
   if (own) {
     return (
@@ -108,6 +121,14 @@ export function AddToCart({ listing }: { listing: AddToCartListing }) {
     return <p className="rounded-lg bg-surface-muted p-4 text-sm text-muted-foreground">This listing can't be added to a cart right now (out of stock or no fixed price).</p>;
   }
 
+  if (belowMinimum) {
+    return (
+      <p className="rounded-lg bg-surface-muted p-4 text-sm text-muted-foreground">
+        The seller's minimum order is {formatNumber(listing.minOrderQty!)} {listing.unitSymbol ?? ""}, but only {formatNumber(max)} {listing.unitSymbol ?? ""} are available, so this can't be added to a cart right now.
+      </p>
+    );
+  }
+
   const add = async () => {
     if (await addToCart(qty)) {
       setJustAdded(true);
@@ -120,17 +141,17 @@ export function AddToCart({ listing }: { listing: AddToCartListing }) {
     <div className="rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-11 items-center rounded-full border border-border-strong" role="group" aria-label="Quantity">
-          <button type="button" onClick={() => step(-1)} disabled={qty <= 1} className="flex size-11 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40" aria-label="Decrease quantity">
+          <button type="button" onClick={() => step(-1)} disabled={qty <= minQty} className="flex size-11 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-40" aria-label="Decrease quantity">
             <MinusIcon className="size-4" />
           </button>
           <input
             type="number"
             inputMode="numeric"
             step={1}
-            min={1}
+            min={minQty}
             max={max}
             value={qty}
-            onChange={(e) => setQty(clampQuantity(Number(e.target.value), max))}
+            onChange={(e) => setQty(clamp(Number(e.target.value)))}
             aria-label="Quantity"
             className="w-16 bg-transparent text-center font-medium text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
           />
@@ -179,6 +200,14 @@ export function AddToCart({ listing }: { listing: AddToCartListing }) {
           </span>
         </p>
       )}
+      {minQty > 1 && (
+        <p className="mt-2 text-sm text-body">
+          Minimum order: <span className="font-medium text-foreground">{formatNumber(listing.minOrderQty!)} {listing.unitSymbol ?? ""}</span>
+        </p>
+      )}
+      {listing.deliveryEligible === false && (
+        <p className="mt-2 text-sm text-warning-soft-foreground">The seller doesn't offer delivery for this item, so it can't be checked out with StockOut delivery.</p>
+      )}
       {limitReached && <p className="mt-2 text-sm text-warning-soft-foreground">Your cart has {CART_LINE_LIMIT} different items, the maximum. Remove or save one for later to add this.</p>}
       {inCartQty !== null && (
         <p className="mt-2 flex items-center gap-1.5 text-sm text-success-soft-foreground">
@@ -204,18 +233,19 @@ export function QuickAddToCart({ listing, className }: { listing: AddToCartListi
   const inCartQty = useInCartQuantity(listing.listingId);
   const { add, busy, limitReached } = useAddToCart(listing, { openCart: false });
   const actions = useCartActions();
-  const canBuy = listing.isAvailable && listing.sellableQuantity > 0 && listing.basePrice !== null && listing.basePrice > 0 && !!listing.currency;
+  const minQty = minWholeQuantity(listing.minOrderQty);
+  const canBuy = listing.isAvailable && listing.sellableQuantity > 0 && listing.basePrice !== null && listing.basePrice > 0 && !!listing.currency && minQty <= Math.floor(listing.sellableQuantity);
   if (own || !canBuy) return null;
 
   if (inCartQty === null)
     return (
       <button
         type="button"
-        title="Add to cart"
-        aria-label={`Add ${listing.title} to cart`}
+        title={minQty > 1 ? `Add ${minQty} (minimum order) to cart` : "Add to cart"}
+        aria-label={minQty > 1 ? `Add ${minQty} ${listing.title} to cart (minimum order)` : `Add ${listing.title} to cart`}
         disabled={busy || limitReached}
         onClick={async () => {
-          if (await add(1)) toast.success("Added to cart", { description: listing.title, action: { label: "View cart", onClick: () => cart.setOpen(true) } });
+          if (await add(minQty)) toast.success("Added to cart", { description: listing.title, action: { label: "View cart", onClick: () => cart.setOpen(true) } });
         }}
         className={cn(
           "flex size-10 cursor-pointer items-center justify-center rounded-full bg-ink text-action shadow-raised transition-colors hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-50",
@@ -237,8 +267,8 @@ export function QuickAddToCart({ listing, className }: { listing: AddToCartListi
   const btn = "flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40";
   return (
     <div role="group" aria-label={`${listing.title} quantity in cart`} className={cn("flex h-10 items-center rounded-full bg-ink px-1 text-action shadow-raised", className)}>
-      <button type="button" className={btn} disabled={pending} onClick={() => set(inCartQty - 1)} aria-label={inCartQty <= 1 ? `Remove ${listing.title} from cart` : "Decrease quantity"}>
-        {inCartQty <= 1 ? <TrashIcon className="size-4" aria-hidden /> : <MinusIcon className="size-4" weight="bold" aria-hidden />}
+      <button type="button" className={btn} disabled={pending} onClick={() => set(inCartQty <= minQty ? 0 : inCartQty - 1)} aria-label={inCartQty <= minQty ? `Remove ${listing.title} from cart` : "Decrease quantity"}>
+        {inCartQty <= minQty ? <TrashIcon className="size-4" aria-hidden /> : <MinusIcon className="size-4" weight="bold" aria-hidden />}
       </button>
       <span className="min-w-7 text-center text-sm font-bold tabular-nums" aria-live="polite" aria-label={`${formatNumber(inCartQty)} in cart`}>
         {pending ? <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent align-middle" aria-hidden /> : formatNumber(inCartQty)}
@@ -260,6 +290,8 @@ export const cartListingFromCard = (item: {
   primaryImage: { cdnUrl?: string | null } | null;
   sellableQuantity: number;
   isAvailable: boolean;
+  minOrderQty?: number | null;
+  deliveryEligible?: boolean | null;
   seller: { sellerId: string };
 }, sellerName: string): AddToCartListing => ({
   listingId: item.listingId,
@@ -272,4 +304,6 @@ export const cartListingFromCard = (item: {
   imageUrl: item.primaryImage?.cdnUrl ?? null,
   sellableQuantity: item.sellableQuantity,
   isAvailable: item.isAvailable,
+  minOrderQty: item.minOrderQty ?? null,
+  deliveryEligible: item.deliveryEligible ?? null,
 });

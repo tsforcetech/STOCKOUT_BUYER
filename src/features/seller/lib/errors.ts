@@ -26,6 +26,11 @@ const MESSAGES: Record<string, string> = {
   MARKETPLACE_LISTING_CONDITION_INVALID: "The selected condition isn't valid. Choose another condition.",
   MARKETPLACE_LISTING_GRADE_INVALID: "The selected grade isn't valid. Choose another grade.",
   MARKETPLACE_LISTING_UNIT_INVALID: "The selected unit isn't valid. Choose another unit.",
+  MARKETPLACE_LISTING_COMPARE_AT_PRICE_INVALID: "The compare-at price must be above 0 and higher than the price.",
+  MARKETPLACE_LISTING_MIN_ORDER_QTY_INVALID: "The minimum order must be above 0.",
+  MARKETPLACE_LISTING_MIN_ORDER_QTY_PRECISION_EXCEEDED: "The minimum order has more decimals than the quantity unit allows.",
+  MARKETPLACE_LISTING_DIMENSIONS_INVALID: "Weight and dimensions must be above 0, or left empty.",
+  MARKETPLACE_LISTING_COLLECTION_INSTRUCTIONS_TOO_LONG: "Collection instructions must be 500 characters or fewer.",
   // lifecycle
   MARKETPLACE_LISTING_NOT_FOUND: "This listing (or its editable draft) was not found.",
   MARKETPLACE_LISTING_VERSION_NOT_FOUND: "The draft version was not found. Refresh and try again.",

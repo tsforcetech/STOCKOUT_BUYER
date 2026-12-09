@@ -24,8 +24,26 @@ export const listingFormSchema = z
     stateOrEmirate: z.string().trim().max(L.LOCATION_STATE_MAX_LENGTH, `Use ${L.LOCATION_STATE_MAX_LENGTH} characters or fewer.`),
     city: z.string().trim().max(L.LOCATION_CITY_MAX_LENGTH, `Use ${L.LOCATION_CITY_MAX_LENGTH} characters or fewer.`),
     expiresAt: z.string(),
+    // v1.4 L4 (optional decimals as text; empty = not set).
+    compareAtPrice: z.string().trim().regex(/^$|^\d+(\.\d{1,2})?$/, "Enter a price with up to 2 decimals, or leave it empty."),
+    minOrderQty: z.string().trim().regex(/^$|^\d+(\.\d+)?$/, "Enter a number, or leave it empty."),
+    weightPerUnitKg: z.string().trim().regex(/^$|^\d+(\.\d+)?$/, "Enter a number, or leave it empty."),
+    lengthCm: z.string().trim().regex(/^$|^\d+(\.\d+)?$/, "Enter a number, or leave it empty."),
+    widthCm: z.string().trim().regex(/^$|^\d+(\.\d+)?$/, "Enter a number, or leave it empty."),
+    heightCm: z.string().trim().regex(/^$|^\d+(\.\d+)?$/, "Enter a number, or leave it empty."),
+    deliveryEligible: z.boolean(),
+    selfCollectionEligible: z.boolean(),
+    collectionInstructions: z.string().max(500, "Use 500 characters or fewer."),
   })
   .superRefine((v, ctx) => {
+    if (v.compareAtPrice && Number(v.compareAtPrice) <= Number(v.basePrice || 0))
+      ctx.addIssue({ code: "custom", path: ["compareAtPrice"], message: "The compare-at price must be higher than the price." });
+    if (v.minOrderQty && Number(v.minOrderQty) <= 0) ctx.addIssue({ code: "custom", path: ["minOrderQty"], message: "The minimum order must be above 0." });
+    (["weightPerUnitKg", "lengthCm", "widthCm", "heightCm"] as const).forEach((k) => {
+      if (v[k] && Number(v[k]) <= 0) ctx.addIssue({ code: "custom", path: [k], message: "Must be above 0, or leave it empty." });
+    });
+    if (!v.deliveryEligible && !v.selfCollectionEligible)
+      ctx.addIssue({ code: "custom", path: ["deliveryEligible"], message: "Offer delivery, collection or both, otherwise buyers can't order this listing." });
     const parts = [v.countryCode, v.stateOrEmirate, v.city];
     const filled = parts.filter(Boolean).length;
     if (filled > 0 && filled < 3) {
@@ -37,7 +55,12 @@ export const listingFormSchema = z
 
 export type ListingFormValues = z.infer<typeof listingFormSchema>;
 
-export const LISTING_FORM_FIELDS = ["title", "description", "pricingMode", "currency", "basePrice", "brandId", "conditionId", "gradeId", "quantityUnitId", "countryCode", "stateOrEmirate", "city", "expiresAt"] as const;
+export const LISTING_FORM_FIELDS = ["title", "description", "pricingMode", "currency", "basePrice", "brandId", "conditionId", "gradeId", "quantityUnitId", "countryCode", "stateOrEmirate", "city", "expiresAt", "compareAtPrice", "minOrderQty", "weightPerUnitKg", "lengthCm", "widthCm", "heightCm", "deliveryEligible", "selfCollectionEligible", "collectionInstructions"] as const;
+
+const text = (n: number | null | undefined) => (n == null ? "" : String(n));
+const dec = (t: string) => (t.trim() === "" ? null : Number(t));
+
+const EMPTY_L4 = { compareAtPrice: "", minOrderQty: "", weightPerUnitKg: "", lengthCm: "", widthCm: "", heightCm: "", deliveryEligible: true, selfCollectionEligible: true, collectionInstructions: "" };
 
 export function emptyListingForm(currency: string, quantityUnitId: string | null): ListingFormValues {
   return {
@@ -54,6 +77,7 @@ export function emptyListingForm(currency: string, quantityUnitId: string | null
     stateOrEmirate: "",
     city: "",
     expiresAt: "",
+    ...EMPTY_L4,
   };
 }
 
@@ -72,6 +96,16 @@ export function listingFormFromVersion(v: ListingVersionDto, expiresAtUtc: strin
     stateOrEmirate: v.location?.stateOrEmirate ?? "",
     city: v.location?.city ?? "",
     expiresAt: isoToDateInput(expiresAtUtc),
+    compareAtPrice: text(v.compareAtPrice),
+    minOrderQty: text(v.minOrderQty),
+    weightPerUnitKg: text(v.weightPerUnitKg),
+    lengthCm: text(v.lengthCm),
+    widthCm: text(v.widthCm),
+    heightCm: text(v.heightCm),
+    // Legacy null = effectively true (v1.4).
+    deliveryEligible: v.deliveryEligible ?? true,
+    selfCollectionEligible: v.selfCollectionEligible ?? true,
+    collectionInstructions: v.collectionInstructions ?? "",
   };
 }
 
@@ -92,5 +126,15 @@ export function listingPayload(v: ListingFormValues, categoryId: string): Requir
     location,
     // Expire at the end of the chosen UTC day.
     expiresAtUtc: v.expiresAt ? `${v.expiresAt}T23:59:59Z` : null,
+    // v1.4 L4. PUT is a full replacement, so current values are always sent back (never dropped).
+    compareAtPrice: dec(v.compareAtPrice),
+    minOrderQty: dec(v.minOrderQty),
+    weightPerUnitKg: dec(v.weightPerUnitKg),
+    lengthCm: dec(v.lengthCm),
+    widthCm: dec(v.widthCm),
+    heightCm: dec(v.heightCm),
+    deliveryEligible: v.deliveryEligible,
+    selfCollectionEligible: v.selfCollectionEligible,
+    collectionInstructions: v.collectionInstructions.trim() || null,
   };
 }
