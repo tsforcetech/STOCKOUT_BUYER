@@ -112,7 +112,9 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
         <p role="status" className="mb-3 flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           <WarningCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
-            {buyerBlocker
+            {(e?.verificationStatus ?? "").toUpperCase() === "ORGANIZATION_MEMBERSHIP_UNAUTHORIZED"
+              ? DENIED.ORGANIZATION_MEMBERSHIP_UNAUTHORIZED
+              : buyerBlocker
               ? buyerBlocker.code === "BUYER_IDENTITY_VERIFICATION_REQUIRED"
                 ? (e?.verificationStatus ?? "").toUpperCase() === "REVALIDATION_UNAVAILABLE"
                   ? DENIED.REVALIDATION_UNAVAILABLE

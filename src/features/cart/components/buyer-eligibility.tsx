@@ -20,6 +20,8 @@ export function useBuyerEligibility(organizationId?: string | null) {
 }
 
 export const DENIED: Record<string, string> = {
+  // The owner was registered with the view-only "Staff" role (backend defect, migration 044 fixes new companies only).
+  ORGANIZATION_MEMBERSHIP_UNAUTHORIZED: "Your account is set up with a view-only role in your company, so it can't place orders yet. This is a setup issue on StockOut's side, not something you need to verify. Contact StockOut support to have buying turned on.",
   SUSPENDED: "Your account is suspended, so buying is turned off. Contact StockOut support.",
   LOCKED: "Your account is locked, so buying is turned off. Reset your password or contact support.",
   DISABLED: "Your account is disabled, so buying is turned off. Contact StockOut support.",

@@ -305,6 +305,20 @@ describe("BE-01 cart gate", () => {
     expect(screen.queryByText(/isn.t authorised/)).toBeNull();
   });
 
+  it("an owner stuck on a view-only role gets one clear message and no dead-end trip to checkout", async () => {
+    signIn();
+    const blockers = [
+      { code: "BUYER_ORGANIZATION_UNAUTHORIZED", message: "x", listingId: null },
+      { code: "BUYER_ORGANIZATION_REQUIRED", message: "x", listingId: null },
+    ];
+    const elig = { method: "GET", path: "/api/v1/marketplace/buyer/eligibility", respond: () => ({ body: { success: true, data: { buyerId: "o-1", eligible: false, canPurchase: false, verificationStatus: "ORGANIZATION_MEMBERSHIP_UNAUTHORIZED", reason: "x", organizationType: "BUSINESS", organizationId: "o-1", authorizedOrganizationIds: [] } } }) };
+    mockFetch([...sessionRoutes([]), elig, cartRoute(() => ({ body: cart({ buyerOrganizationId: null, checkoutReadiness: { canProceed: false, blockers } }) })), empty, wishIds]);
+    page(<CartPage />, "/cart");
+    expect(await screen.findByText(/view-only role/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Proceed to checkout/ })).toBeNull();
+    expect(screen.queryByText(/Choose the company you.re buying for at checkout/)).toBeNull();
+  });
+
   it("once a company is chosen, 'not authorised' still blocks", async () => {
     const { resolvedAtCheckout } = await import("../blockers");
     const codes = new Set(["BUYER_ORGANIZATION_UNAUTHORIZED", "BUYER_ORGANIZATION_REQUIRED"]);

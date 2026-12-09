@@ -157,7 +157,10 @@ function Summary({ cart, onClear, busy }: { cart: BuyerCartResponse; onClear: ()
   // Temporary outage re-checking the account: no verify prompt, the server keeps the existing verification.
   const revalidating = (elig?.verificationStatus ?? "").toUpperCase() === "REVALIDATION_UNAVAILABLE";
   // Choosing who is buying happens on the checkout page, so those blockers alone don't keep the buyer in the cart.
-  const canGoToCheckout = cart.checkoutReadiness.canProceed || (cart.itemCount > 0 && blockers.length > 0 && blockers.every((b) => resolvedAtCheckout(b.code, { buyerOrganizationId: cart.buyerOrganizationId, codes })));
+  // A role without buying permission isn't fixed by choosing a company: one clear message instead of two contradicting ones.
+  const roleBlocked = (elig?.verificationStatus ?? "").toUpperCase() === "ORGANIZATION_MEMBERSHIP_UNAUTHORIZED";
+  const canGoToCheckout =
+    cart.checkoutReadiness.canProceed || (!roleBlocked && cart.itemCount > 0 && blockers.length > 0 && blockers.every((b) => resolvedAtCheckout(b.code, { buyerOrganizationId: cart.buyerOrganizationId, codes })));
   return (
     <aside className="h-fit rounded-2xl border border-border p-5 shadow-raised lg:sticky lg:top-[176px]">
       <h2 className="font-heading text-lg font-bold text-foreground">Summary</h2>
@@ -195,7 +198,8 @@ function Summary({ cart, onClear, busy }: { cart: BuyerCartResponse; onClear: ()
           <p>Ready for checkout.</p>
         ) : (
           <ul className="space-y-2">
-            {general.map((b) => (
+            {roleBlocked && <li className="rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning-soft-foreground">{DENIED.ORGANIZATION_MEMBERSHIP_UNAUTHORIZED}</li>}
+            {general.filter((b) => !(roleBlocked && b.code.startsWith("BUYER_ORGANIZATION_"))).map((b) => (
               <li key={b.code} className="rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning-soft-foreground">
                 <p>{b.code === "BUYER_IDENTITY_VERIFICATION_REQUIRED" ? (revalidating ? DENIED.REVALIDATION_UNAVAILABLE : identityBlockerText(alreadyVerified)) : blockerText(b)}</p>
                 {b.code === "BUYER_IDENTITY_VERIFICATION_REQUIRED" && !alreadyVerified && !revalidating && (
