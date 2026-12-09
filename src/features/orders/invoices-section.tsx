@@ -132,6 +132,8 @@ export function BuyerOrderInvoices({ orderId }: { orderId: string }) {
   const failed = q.error && !nothingYet(q.error);
   const docs = q.data?.documents ?? [];
   const pending = q.data?.pendingObligations ?? [];
+  // Nothing issued or being prepared: no empty "Invoices" box. It appears once the first invoice exists.
+  if (!failed && !docs.length && !pending.length) return null;
   return (
     <section className="rounded-2xl border border-border bg-surface p-4" aria-label="Invoices">
       <h2 className="font-heading text-lg font-bold text-foreground">Invoices</h2>
@@ -145,11 +147,7 @@ export function BuyerOrderInvoices({ orderId }: { orderId: string }) {
         </p>
       ) : (
         <>
-          {docs.length > 0 ? (
-            <InvoiceList docs={docs} pdf={(d, inline) => invoicesService.buyerPdf(d.invoiceId, inline)} />
-          ) : (
-            !pending.length && <p className="mt-2 text-sm text-muted-foreground">No invoices for this order. Invoices are issued once your card is charged; orders placed before invoicing started don&apos;t have them.</p>
-          )}
+          {docs.length > 0 && <InvoiceList docs={docs} pdf={(d, inline) => invoicesService.buyerPdf(d.invoiceId, inline)} />}
           {pending.some((p) => !p.issuedDocumentId) && (
             <p className="mt-2 flex gap-1.5 text-xs text-muted-foreground">
               <WarningIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden /> More invoices for this order are being prepared and will appear here.
@@ -175,6 +173,8 @@ export function SellerOrderInvoices({ sellerId, subOrderId }: { sellerId: string
   });
   if (q.isLoading) return <Skeleton className="h-24 w-full rounded-2xl" />;
   const docs = q.data ?? [];
+  // No invoices and no payout statement yet: show nothing rather than an empty box.
+  if (!docs.length && !st.data) return null;
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-surface p-4" aria-label="Invoices and payout statement">
       <div>
@@ -182,7 +182,7 @@ export function SellerOrderInvoices({ sellerId, subOrderId }: { sellerId: string
         {docs.length ? (
           <InvoiceList docs={docs} pdf={(d, inline) => invoicesService.sellerPdf(sellerId, d.invoiceId, inline)} />
         ) : (
-          <p className="mt-1 text-sm text-muted-foreground">No invoices for this order. Invoices are issued once the buyer's card is charged; orders placed before invoicing started don&apos;t have them.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Invoices for this order haven&apos;t been issued yet.</p>
         )}
       </div>
       {st.data && <SettlementStatement s={st.data} />}
