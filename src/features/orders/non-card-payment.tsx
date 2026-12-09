@@ -9,7 +9,9 @@ import { formatDateTime, formatMoney } from "@/lib/utils/format";
 import { newId } from "@/lib/utils/id";
 import { filesService, FILE_LIMITS } from "@/services/files.service";
 import { EVIDENCE_LABEL, NO_MORE_EVIDENCE, OBLIGATION_LABEL, nonCardMessage, nonCardPaymentKeys, nonCardPaymentService } from "@/services/non-card-payment.service";
-import type { BuyerPaymentStatusDto, PaymentInstructionsDto, SubmitPaymentEvidenceRequest } from "@/api/types/non-card-payment";
+import { isNonCardMethod, type BuyerPaymentStatusDto, type PaymentInstructionsDto, type SubmitPaymentEvidenceRequest } from "@/api/types/non-card-payment";
+import type { MarketplaceOrderDto } from "@/api/types/orders";
+import { paymentStatus, statusIs } from "./order-status";
 
 const dubai = new Intl.DateTimeFormat(undefined, { timeZone: "Asia/Dubai", weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 /** Payment deadlines are set on the UAE business calendar, so they are shown in UAE time. */
@@ -319,4 +321,29 @@ export function EvidenceForm({ p }: { p: BuyerPaymentStatusDto }) {
       </div>
     </form>
   );
+}
+
+/**
+ * Payment badge wording for an order. Card orders use the order's payment status. Bank transfer / cheque orders use the
+ * payment record Finance updates (GET /buyer/orders/{id}/payment): the server leaves the order's own payment status at
+ * PENDING_AUTHORIZATION even after the money is confirmed, so trusting it says "Payment pending" on a paid order.
+ */
+export function useOrderPaymentEntry(order: Pick<MarketplaceOrderDto, "orderId" | "paymentStatus" | "subOrders">) {
+  const nonCard = order.subOrders.some((s) => isNonCardMethod(s.paymentMethod));
+  const refund = statusIs(order.paymentStatus, "REFUNDED") || statusIs(order.paymentStatus, "REFUNDPENDING");
+  const q = useQuery({
+    queryKey: nonCardPaymentKeys.status(order.orderId),
+    queryFn: ({ signal }) => nonCardPaymentService.status(order.orderId, signal),
+    enabled: nonCard && !refund,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const base = paymentStatus(order.paymentStatus);
+  if (!nonCard || refund) return base;
+  const p = q.data;
+  const cheque = order.subOrders.some((s) => s.paymentMethod === "CHEQUE");
+  if (p && (p.clearedAtUtc || p.obligationStatus === "CLEARED")) return { label: "Paid", tone: "success" as const };
+  if (p && p.confirmedReceivedAmount > 0) return { label: "Partly paid", tone: "warning" as const };
+  if (p?.obligationStatus === "EVIDENCE_SUBMITTED") return { label: "Proof sent · checking", tone: "info" as const };
+  return { label: cheque ? "Awaiting cheque" : "Awaiting bank payment", tone: "warning" as const };
 }

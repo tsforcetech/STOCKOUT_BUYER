@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithApp } from "@/test/render";
 import { mockFetch } from "@/test/http";
 import { PaymentStep } from "../payment-step";
-import { NonCardPaymentPanel } from "@/features/orders/non-card-payment";
+import { NonCardPaymentPanel, useOrderPaymentEntry } from "@/features/orders/non-card-payment";
 import type { CheckoutValidationResult } from "@/api/types/orders";
 
 vi.mock("@stripe/stripe-js/pure", () => ({ loadStripe: vi.fn(async () => null) }));
@@ -118,6 +118,15 @@ describe("buyer payment panel for a bank transfer order", () => {
     at();
     expect(await screen.findByText(/Payment confirmed/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /send proof/ })).not.toBeInTheDocument();
+  });
+
+  it("the order's payment badge says Paid once Finance clears a bank payment, even though the order status still says pending", async () => {
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ obligationStatus: "CLEARED", clearedAtUtc: "2026-12-09T00:00:00Z", confirmedReceivedAmount: 1060, outstandingAmount: 0 }) }) }]);
+    const Probe = () => <p>{useOrderPaymentEntry({ orderId: ORDER, paymentStatus: "PENDING_AUTHORIZATION", subOrders: [{ paymentMethod: "BANK_TRANSFER" }] as never }).label}</p>;
+    renderWithApp([{ path: "/x", element: <Probe /> }], "/x");
+    expect(screen.getByText("Awaiting bank payment")).toBeInTheDocument();
+    expect(await screen.findByText("Paid")).toBeInTheDocument();
+    expect(screen.queryByText("Payment pending")).not.toBeInTheDocument();
   });
 
   it("cheque proof needs the cheque number and bank; post-dated refusal is explained", async () => {

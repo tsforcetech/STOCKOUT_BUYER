@@ -8,11 +8,11 @@ import { ListingImage, assetUrl } from "@/components/common/listing-image";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/utils/format";
 import type { MarketplaceOrderDto, OrderLineSnapshotDto, OrderStatusHistoryDto, SellerSubOrderDto } from "@/api/types/orders";
 import { SellerSlaBadge, isPendingConfirmation, slaState, timeLeft, useNow } from "./seller-sla";
-import { ORDER_STEPS, buyerOrderHeadline, buyerStep, stepIndex, claimStatus, fulfilmentStatus, historyLine, payoutStatus, paymentStatus, statusIs, subOrderStatus } from "../order-status";
+import { ORDER_STEPS, buyerOrderHeadline, buyerStep, stepIndex, claimStatus, fulfilmentStatus, historyLine, payoutStatus, statusIs, subOrderStatus } from "../order-status";
 import { ORDER_API } from "@/lib/orders/order-api";
 import { BuyerAcceptance } from "../buyer-acceptance";
 import { ScheduleSummary } from "../seller-fulfilment";
-import { NonCardPaymentPanel } from "../non-card-payment";
+import { NonCardPaymentPanel, useOrderPaymentEntry } from "../non-card-payment";
 import { isNonCardMethod } from "@/api/types/non-card-payment";
 import { CancelOrderCard, CancelSellerPart, DeliveryAddressCard, ReconciliationNotice } from "../buyer-order-actions";
 import { BuyerShipmentTracking, SellerShipmentTracking } from "../shipment-tracking";
@@ -25,6 +25,10 @@ import { BuyerOrderImpact } from "@/features/sustainability/impact-report";
  * nothing is recalculated. There are no actions: placing, confirming, rejecting, dispatching, claims, refunds and
  * payouts have no approved API (ORDER_API in src/lib/orders/order-api.ts).
  */
+
+function OrderPaymentBadge({ order }: { order: MarketplaceOrderDto }) {
+  return <StatusBadge entry={useOrderPaymentEntry(order)} />;
+}
 
 function StatusBadge({ entry }: { entry: { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" | "primary" | "outline" } }) {
   return (
@@ -103,7 +107,7 @@ export function BuyerOrderList({ orders }: { orders: MarketplaceOrderDto[] }) {
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <StatusBadge entry={head} />
-                    <StatusBadge entry={paymentStatus(o.paymentStatus)} />
+                    <OrderPaymentBadge order={o} />
                   </div>
                 </div>
                 <CaretRightIcon className="mt-1 size-5 shrink-0 self-center text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -178,7 +182,7 @@ function ConfirmClock({ sub }: { sub: SellerSubOrderDto }) {
 export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDto; actions?: React.ReactNode }) {
   // One status for the buyer, worked out from the sellers' parts (the parent order status lags behind, OJ-14).
   const head = buyerOrderHeadline(order.subOrders, order.status);
-  const pay = paymentStatus(order.paymentStatus);
+  const pay = useOrderPaymentEntry(order);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <div className="min-w-0 space-y-4 lg:col-start-1">
