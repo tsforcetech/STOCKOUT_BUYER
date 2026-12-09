@@ -177,6 +177,14 @@ describe("buyer acceptance and claims (BD-ORDER-LIFECYCLE-01, gated)", () => {
     expect(screen.queryByText(/accepted automatically/)).toBeNull();
   });
 
+  it("verified proof on file but acceptance still locked: says so plainly, never 'not verified'", async () => {
+    mockFetch(reads.map((r) => (r.path.endsWith("/evidence") ? { ...r, respond: () => ({ body: [{ evidenceId: "e2", subOrderId: SO1, orderId: O1, evidenceType: "STOCKOUT_DELIVERY_PROOF", fileAssetId: null, documentReference: "1234", recordedBy: "admin", recordedAtUtc: "2026-12-09T08:28:00Z", verificationStatus: "VERIFIED", verifiedBy: "admin", verifiedAtUtc: "2026-12-09T08:28:00Z", notes: null }] }) } : r)));
+    at(<BuyerAcceptance orderId={O1} sub={{ ...delivered, canBuyerAccept: false, acceptanceStatusSummary: "PENDING_VERIFIED_PROOF", acceptanceDeadlineUtc: null, acceptanceBlockedReason: "Delivery or collection proof has not been verified." }} />);
+    expect(await screen.findByText(/Delivery proof is on file/)).toBeInTheDocument();
+    expect(screen.queryByText(/has not been verified/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Accept goods/ })).not.toBeInTheDocument();
+  });
+
   it("an open claim pauses acceptance; undelivered orders show nothing", () => {
     mockFetch(reads);
     const { unmount } = at(<BuyerAcceptance orderId={O1} sub={sub({ status: "CLAIM_DISPUTED", claimStatus: "FILED" })} />);

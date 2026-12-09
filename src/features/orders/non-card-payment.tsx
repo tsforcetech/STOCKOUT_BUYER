@@ -324,12 +324,20 @@ export function EvidenceForm({ p }: { p: BuyerPaymentStatusDto }) {
 }
 
 /**
+ * Bank transfer / cheque order. The order list sends sub-order paymentMethod "CARD" even for bank orders (backend bug),
+ * so the StockOut payment reference (STK-…, card orders carry Stripe's pi_…) also counts.
+ */
+export function isNonCardOrder(order: { subOrders: { paymentMethod?: string | null }[]; paymentReference?: string | null }): boolean {
+  return order.subOrders.some((s) => isNonCardMethod(s.paymentMethod)) || !!order.paymentReference?.toUpperCase().startsWith("STK-");
+}
+
+/**
  * Payment badge wording for an order. Card orders use the order's payment status. Bank transfer / cheque orders use the
  * payment record Finance updates (GET /buyer/orders/{id}/payment): the server leaves the order's own payment status at
  * PENDING_AUTHORIZATION even after the money is confirmed, so trusting it says "Payment pending" on a paid order.
  */
-export function useOrderPaymentEntry(order: Pick<MarketplaceOrderDto, "orderId" | "paymentStatus" | "subOrders">) {
-  const nonCard = order.subOrders.some((s) => isNonCardMethod(s.paymentMethod));
+export function useOrderPaymentEntry(order: Pick<MarketplaceOrderDto, "orderId" | "paymentStatus" | "subOrders"> & { paymentReference?: string | null }) {
+  const nonCard = isNonCardOrder(order);
   const refund = statusIs(order.paymentStatus, "REFUNDED") || statusIs(order.paymentStatus, "REFUNDPENDING");
   const q = useQuery({
     queryKey: nonCardPaymentKeys.status(order.orderId),
@@ -341,7 +349,7 @@ export function useOrderPaymentEntry(order: Pick<MarketplaceOrderDto, "orderId" 
   const base = paymentStatus(order.paymentStatus);
   if (!nonCard || refund) return base;
   const p = q.data;
-  const cheque = order.subOrders.some((s) => s.paymentMethod === "CHEQUE");
+  const cheque = p?.paymentMethod === "CHEQUE" || order.subOrders.some((s) => s.paymentMethod === "CHEQUE");
   if (p && (p.clearedAtUtc || p.obligationStatus === "CLEARED")) return { label: "Paid", tone: "success" as const };
   if (p && p.confirmedReceivedAmount > 0) return { label: "Partly paid", tone: "warning" as const };
   if (p?.obligationStatus === "EVIDENCE_SUBMITTED") return { label: "Proof sent · checking", tone: "info" as const };

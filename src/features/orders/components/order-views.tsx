@@ -12,8 +12,7 @@ import { ORDER_STEPS, buyerOrderHeadline, buyerStep, stepIndex, claimStatus, ful
 import { ORDER_API } from "@/lib/orders/order-api";
 import { BuyerAcceptance } from "../buyer-acceptance";
 import { ScheduleSummary } from "../seller-fulfilment";
-import { NonCardPaymentPanel, useOrderPaymentEntry } from "../non-card-payment";
-import { isNonCardMethod } from "@/api/types/non-card-payment";
+import { NonCardPaymentPanel, isNonCardOrder, useOrderPaymentEntry } from "../non-card-payment";
 import { CancelOrderCard, CancelSellerPart, DeliveryAddressCard, ReconciliationNotice } from "../buyer-order-actions";
 import { BuyerShipmentTracking, SellerShipmentTracking } from "../shipment-tracking";
 import { BuyerOrderInvoices } from "../invoices-section";
@@ -202,7 +201,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
             </div>
           )}
         </section>
-        {order.subOrders.some((s) => isNonCardMethod(s.paymentMethod)) && <NonCardPaymentPanel orderId={order.orderId} />}
+        {isNonCardOrder(order) && <NonCardPaymentPanel orderId={order.orderId} />}
         <ReconciliationNotice summary={order.reconciliationSummary} currency={order.currency} />
         {order.subOrders.some((s) => s.isEscalated && isPendingConfirmation(s.status)) && (
           <p role="status" className="rounded-2xl bg-warning-soft p-4 text-sm leading-6 text-warning-soft-foreground">

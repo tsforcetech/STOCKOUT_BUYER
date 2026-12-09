@@ -129,6 +129,12 @@ describe("buyer payment panel for a bank transfer order", () => {
     expect(screen.queryByText("Payment pending")).not.toBeInTheDocument();
   });
 
+  it("the order list calls bank orders CARD; the STK- payment reference still marks them as bank orders", async () => {
+    const { isNonCardOrder } = await import("@/features/orders/non-card-payment");
+    expect(isNonCardOrder({ paymentReference: "STK-BT-20261209-D8F9F345", subOrders: [{ paymentMethod: "CARD" }] })).toBe(true);
+    expect(isNonCardOrder({ paymentReference: "pi_3UgQ8w2azzjgX9Vb0n12eY4P", subOrders: [{ paymentMethod: "CARD" }] })).toBe(false);
+  });
+
   it("cheque proof needs the cheque number and bank; post-dated refusal is explained", async () => {
     mockFetch([
       { method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ paymentMethod: "CHEQUE", obligationStatus: "AWAITING_CHEQUE", instructions: { ...instructions, paymentMethod: "CHEQUE", iban: null, bankName: null, swiftBic: null } }) }) },

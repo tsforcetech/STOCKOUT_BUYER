@@ -52,6 +52,7 @@ export function BuyerAcceptance({ orderId, sub }: { orderId: string; sub: Seller
   const accepted = statusIs(sub.status, "ACCEPTED");
   const claimOpen = !!sub.claimStatus && !statusIs(sub.claimStatus, "NONE") && !statusIs(sub.claimStatus, "APPROVED") && !statusIs(sub.claimStatus, "REJECTED");
   const evidence = useQuery({ queryKey: lifecycleKeys.buyerEvidence(sub.subOrderId), queryFn: ({ signal }) => buyerAcceptanceService.evidence(orderId, sub.subOrderId, signal), enabled: delivered || accepted || claimOpen, retry: false });
+  const proofOnFile = (evidence.data ?? []).some((e) => e.verificationStatus?.toUpperCase() === "VERIFIED");
   const claims = useQuery({ queryKey: lifecycleKeys.buyerClaims(sub.subOrderId), queryFn: ({ signal }) => buyerAcceptanceService.claims(orderId, sub.subOrderId, signal), enabled: delivered || accepted || claimOpen, retry: false });
 
   if (!delivered && !accepted && !claimOpen) return null;
@@ -133,10 +134,15 @@ export function BuyerAcceptance({ orderId, sub }: { orderId: string; sub: Seller
         <p role="status" className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           <WarningCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden /> Your claim is with StockOut. Acceptance is paused until it's resolved.
         </p>
+      ) : waitingProof && proofOnFile ? (
+        // Verified proof is on file but the server hasn't unlocked acceptance yet (backend sets the evidence record, not
+        // the sub-order flag). Say that plainly instead of "not verified" beside a list that says "verified".
+        <p role="status" className="rounded-lg bg-cream p-3 text-sm text-body">
+          Delivery proof is on file. Accepting will open here once StockOut finishes processing it. You don&apos;t need to do anything.
+        </p>
       ) : waitingProof ? (
         <p role="status" className="rounded-lg bg-cream p-3 text-sm text-body">
           Waiting for proof of delivery. You can accept the goods once StockOut has verified it.
-          {sub.acceptanceBlockedReason ? ` ${sub.acceptanceBlockedReason}` : ""}
         </p>
       ) : !canAccept ? (
         <p role="status" className="rounded-lg bg-cream p-3 text-sm text-body">
