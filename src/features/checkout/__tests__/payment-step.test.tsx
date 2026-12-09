@@ -154,7 +154,7 @@ describe("checkout payment authorisation (Stripe sandbox, handoff 18 Nov §7)", 
     await userEvent.click(screen.getByRole("button", { name: /Continue to card payment/ }));
     // The running attempt is read back (with its client secret, since this page never held it) and its card form shown.
     expect(await screen.findByRole("button", { name: /Authorise AED\s1,050\.00/ })).toBeInTheDocument();
-    expect(stripe.elements).toHaveBeenCalledWith(expect.objectContaining({ clientSecret: "pi_1_secret_resumed" }));
+    await waitFor(() => expect(stripe.elements).toHaveBeenCalledWith(expect.objectContaining({ clientSecret: "pi_1_secret_resumed" })));
     expect(posts).toBe(1);
     expect(calls.some((c) => c.method === "GET" && c.url.pathname.endsWith(ATTEMPT))).toBe(true);
     expect(screen.queryByText(/already in progress/)).not.toBeInTheDocument();
