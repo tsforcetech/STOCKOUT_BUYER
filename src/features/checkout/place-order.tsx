@@ -1,4 +1,5 @@
 import * as React from "react";
+import { removeOrderedFromCart } from "@/lib/cart/server-cart";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowsClockwiseIcon, CheckCircleIcon, HourglassIcon, LockSimpleIcon, TruckIcon } from "@phosphor-icons/react";
@@ -58,7 +59,7 @@ export function PlaceOrder({
         setPlaced(res);
         placementKey.clear(s.attemptId, deliveryAddressId ?? undefined);
         preAuthStore.clear(s.cartId);
-        void qc.invalidateQueries({ queryKey: ["buyer", "cart"] });
+        void removeOrderedFromCart(qc, res.orderId);
         void qc.invalidateQueries({ queryKey: orderKeys.buyerList });
       }
       // Anything else is not an order: the status re-read decides what to show.

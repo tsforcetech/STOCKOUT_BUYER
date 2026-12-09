@@ -1,4 +1,5 @@
 import * as React from "react";
+import { removeOrderedFromCart } from "@/lib/cart/server-cart";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowsClockwiseIcon, BankIcon, CheckCircleIcon, LockSimpleIcon } from "@phosphor-icons/react";
@@ -107,7 +108,7 @@ export function NonCardCheckout({
       if (!res.orderPlaced || !res.orderId || !ORDER_PLACED_STAGES.has(res.checkoutStage)) return;
       setPlaced(res);
       nonCardPlacementKey.clear(cart.cartId, cartVersion, code, deliveryAddressId!);
-      void qc.invalidateQueries({ queryKey: ["buyer", "cart"] });
+      void removeOrderedFromCart(qc, res.orderId);
       void qc.invalidateQueries({ queryKey: orderKeys.buyerList });
       onOrderPlaced?.({ orderId: res.orderId, orderNumber: res.orderNumber });
     },

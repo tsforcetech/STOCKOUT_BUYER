@@ -2,6 +2,7 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import type { BuyerCartResponse } from "@/api/types/buyer-commerce";
 import { buyerCommerceService as svc } from "@/services/buyer-commerce.service";
+import { ordersService } from "@/services/orders.service";
 import { useAuth } from "@/lib/auth/auth-context";
 import { commerceCode, commerceErrorMessage, reportIfMatchError } from "./commerce-errors";
 
@@ -40,6 +41,26 @@ export function cartWrite(qc: QueryClient, write: (rowVersion: string | null) =>
   });
   writeChain = run.catch(() => undefined);
   return run;
+}
+
+/**
+ * After an order is placed, take its items out of the cart. The server doesn't consume the cart on placement (backend
+ * gap, handed off), so without this the ordered items stay in the cart. Only listings that are in the placed order are
+ * removed; saved-for-later and anything else stay. Best effort: a failure leaves the cart as the server has it.
+ */
+export async function removeOrderedFromCart(qc: QueryClient, orderId: string): Promise<void> {
+  try {
+    const order = await ordersService.buyerOrder(orderId);
+    const ordered = new Set(order.subOrders.flatMap((so) => so.items.map((i) => i.listingId)));
+    const fresh = await svc.cart();
+    qc.setQueryData(commerceKeys.cart, fresh);
+    const lines = fresh.sellerGroups.flatMap((g) => g.items).filter((i) => ordered.has(i.listingId));
+    for (const line of lines) await cartWrite(qc, (rv) => svc.removeItem(line.listingId, rv));
+  } catch {
+    // leave the cart as the server has it
+  } finally {
+    void qc.invalidateQueries({ queryKey: commerceKeys.cart });
+  }
 }
 
 type CartOp =
