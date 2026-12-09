@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ORDER_API } from "@/lib/orders/order-api";
 import { screen } from "@testing-library/react";
 import { renderWithApp } from "@/test/render";
 import { OrderSummary } from "../checkout-page";
 import type { CheckoutValidationResult } from "@/api/types/orders";
+
+const savedPlaceOrder = ORDER_API.placeOrder;
 
 const base = {
   canProceed: true, cartId: "c1", buyerUserId: "u1", buyerProfileId: null, buyerOrganizationId: null, currency: "AED",
@@ -55,5 +58,25 @@ describe("Porter vehicle choice (pricing handoff v1.1/v1.2)", () => {
   it("a zero customerDeliveryCharge (field present, no quote) falls back to fee + VAT", () => {
     expect(deliveryGross({ ...base, customerDeliveryCharge: 0, deliveryFeeSubtotal: 9.52, deliveryVatAmount: 0.48 } as CheckoutValidationResult)).toBeCloseTo(10);
     expect(deliveryGross({ ...base, customerDeliveryCharge: 78.52, deliveryFeeSubtotal: 74.78, deliveryVatAmount: 3.74 } as CheckoutValidationResult)).toBe(78.52);
+  });
+});
+
+describe("order summary next step follows what is still missing", () => {
+  beforeEach(() => void Object.assign(ORDER_API, { placeOrder: true }));
+  afterEach(() => void Object.assign(ORDER_API, { placeOrder: savedPlaceOrder }));
+  it("no address: asks for the address instead of the card, and shows no AED 0.00 freight", () => {
+    const r = { ...base, deliveryMode: null, deliveryAddressId: null, estimatedPayableTotal: 210 } as unknown as CheckoutValidationResult;
+    renderWithApp([{ path: "/", element: <OrderSummary readiness={r} loading={false} error={null} onRetry={() => {}} pending="address" /> }], "/");
+    expect(screen.getByRole("link", { name: "choose a delivery address" })).toHaveAttribute("href", "#co-delivery-h");
+    expect(screen.queryByText(/authorise your card/)).toBeNull();
+    expect(screen.queryByText("AED 0.00")).toBeNull();
+  });
+
+  it("address but no vehicle: asks for the vehicle", () => {
+    const r = { ...base, deliveryFeeSubtotal: 0, deliveryVatAmount: 0, estimatedPayableTotal: 210 };
+    renderWithApp([{ path: "/", element: <OrderSummary readiness={r} loading={false} error={null} onRetry={() => {}} pending="vehicle" /> }], "/");
+    expect(screen.getByRole("link", { name: "choose a delivery vehicle" })).toBeInTheDocument();
+    expect(screen.getByText("Choose a vehicle")).toBeInTheDocument();
+    expect(screen.queryByText(/authorise your card/)).toBeNull();
   });
 });

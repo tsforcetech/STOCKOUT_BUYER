@@ -396,6 +396,7 @@ export function OrderSummary({
   onRetry,
   placed = null,
   authorised = false,
+  pending = null,
 }: {
   readiness: CheckoutValidationResult | undefined;
   loading: boolean;
@@ -405,6 +406,8 @@ export function OrderSummary({
   placed?: { orderId: string; orderNumber: string | null } | null;
   /** The card is authorised and the order is waiting to be placed (Payment step). */
   authorised?: boolean;
+  /** What the buyer still has to choose under Delivery before paying (the Payment button stays off until then). */
+  pending?: "address" | "vehicle" | null;
 }) {
   const r = readiness;
   const blockers = r?.blockers ?? [];
@@ -450,8 +453,10 @@ export function OrderSummary({
             <dd className="text-foreground">{noTax ? "Not available" : formatMoney(r.estimatedVatAmount, r.currency)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">{freight != null ? "Freight delivery (incl. VAT)" : "Delivery"}</dt>
-            <dd className={freight != null ? "text-foreground" : "text-right text-muted-foreground"}>{freight != null ? formatMoney(freight, r.currency) : "Choose an address"}</dd>
+            <dt className="text-muted-foreground">{freight != null && !pending ? "Freight delivery (incl. VAT)" : "Delivery"}</dt>
+            <dd className={freight != null && !pending ? "text-foreground" : "text-right text-muted-foreground"}>
+              {pending === "vehicle" ? "Choose a vehicle" : pending === "address" || freight == null ? "Choose an address" : formatMoney(freight, r.currency)}
+            </dd>
           </div>
           {perSeller &&
             perSeller.map((g) => (
@@ -485,7 +490,18 @@ export function OrderSummary({
       ) : r && (
         <div className="mt-4" aria-label="Checkout readiness">
           {r.canProceed && ORDER_API.placeOrder ? (
-            authorised ? (
+            pending ? (
+              <p className="flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning-soft-foreground">
+                <TruckIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span>
+                  Next:{" "}
+                  <a href="#co-delivery-h" className="font-medium underline underline-offset-2">
+                    {pending === "address" ? "choose a delivery address" : "choose a delivery vehicle"}
+                  </a>
+                  . Delivery is priced from it, then you can pay.
+                </span>
+              </p>
+            ) : authorised ? (
               <p className="flex items-start gap-2 rounded-lg bg-success-soft p-3 text-xs leading-5 text-success-soft-foreground">
                 <CheckCircleIcon className="mt-0.5 size-4 shrink-0" weight="fill" aria-hidden />
                 <span>
@@ -623,6 +639,12 @@ export default function CheckoutPage() {
       </div>
     );
 
+  const vehicleOptions = readiness.data?.availableVehicleOptions ?? [];
+  const pendingDelivery: "address" | "vehicle" | null = !deliveryAddressId
+    ? "address"
+    : vehicleOptions.length > 0 && !vehicle && readiness.data?.selectedVehicleId == null
+      ? "vehicle"
+      : null;
   const changed = paymentStale || q.data.rowVersion !== reviewed.rowVersion || (isApiError(readiness.error) && readiness.error.code === "CART_CONCURRENCY_CONFLICT");
   const cart = reviewed.cart;
   const reload = () => {
@@ -677,7 +699,7 @@ export default function CheckoutPage() {
             }}
           />
         </div>
-        <OrderSummary readiness={readiness.data} loading={readiness.isLoading} error={readiness.error} onRetry={() => void readiness.refetch()} placed={placedOrder} authorised={cardAuthorised} />
+        <OrderSummary readiness={readiness.data} loading={readiness.isLoading} error={readiness.error} onRetry={() => void readiness.refetch()} placed={placedOrder} authorised={cardAuthorised} pending={pendingDelivery} />
       </div>
     </div>
   );
