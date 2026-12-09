@@ -58,6 +58,16 @@ export const blockerText = (b: Pick<CheckoutBlockerDto, "code" | "message">) =>
 export const RESOLVED_AT_CHECKOUT = new Set(["BUYER_ORGANIZATION_REQUIRED", "MULTIPLE_ORGANIZATIONS"]);
 
 /**
+ * Whether a blocker is cleared on the checkout page. With no company chosen yet, the server's account check runs without
+ * one and can report BUYER_ORGANIZATION_UNAUTHORIZED next to BUYER_ORGANIZATION_REQUIRED. That "not authorised" is about
+ * no company at all, so it waits for the company picker at checkout, where the server checks the chosen company again.
+ */
+export function resolvedAtCheckout(code: string, ctx: { buyerOrganizationId?: string | null; codes: Set<string> }): boolean {
+  if (RESOLVED_AT_CHECKOUT.has(code)) return true;
+  return code === "BUYER_ORGANIZATION_UNAUTHORIZED" && !ctx.buyerOrganizationId && (ctx.codes.has("BUYER_ORGANIZATION_REQUIRED") || ctx.codes.has("MULTIPLE_ORGANIZATIONS"));
+}
+
+/**
  * BE-12: checkout can report BUYER_IDENTITY_VERIFICATION_REQUIRED for a buyer whose profile is already VERIFIED
  * (the checkout service's internal account check disagrees). Don't send a verified buyer back to verify.
  */

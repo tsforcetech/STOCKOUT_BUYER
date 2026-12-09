@@ -32,7 +32,7 @@ import { useGuestMerge } from "./merge-prompt";
 import { commerceErrorMessage } from "@/lib/cart/commerce-errors";
 import { listingPath } from "@/lib/seo/site";
 import { DENIED, useBuyerEligibility } from "./components/buyer-eligibility";
-import { BLOCKER_TEXT, RESOLVED_AT_CHECKOUT, blockerText, identityBlockerText } from "./blockers";
+import { BLOCKER_TEXT, blockerText, identityBlockerText, resolvedAtCheckout } from "./blockers";
 
 
 function MergeBanner() {
@@ -157,7 +157,7 @@ function Summary({ cart, onClear, busy }: { cart: BuyerCartResponse; onClear: ()
   // Temporary outage re-checking the account: no verify prompt, the server keeps the existing verification.
   const revalidating = (elig?.verificationStatus ?? "").toUpperCase() === "REVALIDATION_UNAVAILABLE";
   // Choosing who is buying happens on the checkout page, so those blockers alone don't keep the buyer in the cart.
-  const canGoToCheckout = cart.checkoutReadiness.canProceed || (cart.itemCount > 0 && blockers.length > 0 && blockers.every((b) => RESOLVED_AT_CHECKOUT.has(b.code)));
+  const canGoToCheckout = cart.checkoutReadiness.canProceed || (cart.itemCount > 0 && blockers.length > 0 && blockers.every((b) => resolvedAtCheckout(b.code, { buyerOrganizationId: cart.buyerOrganizationId, codes })));
   return (
     <aside className="h-fit rounded-2xl border border-border p-5 shadow-raised lg:sticky lg:top-[176px]">
       <h2 className="font-heading text-lg font-bold text-foreground">Summary</h2>

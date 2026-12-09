@@ -292,6 +292,26 @@ describe("BE-01 cart gate", () => {
     expect(await screen.findByRole("link", { name: /Proceed to checkout/ })).toHaveAttribute("href", "/checkout");
     expect(screen.getByText(/choose the company you.re buying for on the next step/)).toBeInTheDocument();
   });
+
+  it("with no company chosen yet, a 'not authorised' that comes with 'choose a company' doesn't lock the cart", async () => {
+    signIn();
+    const blockers = [
+      { code: "BUYER_ORGANIZATION_UNAUTHORIZED", message: "x", listingId: null },
+      { code: "BUYER_ORGANIZATION_REQUIRED", message: "x", listingId: null },
+    ];
+    mockFetch([...sessionRoutes([]), cartRoute(() => ({ body: cart({ buyerOrganizationId: null, checkoutReadiness: { canProceed: false, blockers } }) })), empty, wishIds]);
+    page(<CartPage />, "/cart");
+    expect(await screen.findByRole("link", { name: /Proceed to checkout/ })).toHaveAttribute("href", "/checkout");
+    expect(screen.queryByText(/isn.t authorised/)).toBeNull();
+  });
+
+  it("once a company is chosen, 'not authorised' still blocks", async () => {
+    const { resolvedAtCheckout } = await import("../blockers");
+    const codes = new Set(["BUYER_ORGANIZATION_UNAUTHORIZED", "BUYER_ORGANIZATION_REQUIRED"]);
+    expect(resolvedAtCheckout("BUYER_ORGANIZATION_UNAUTHORIZED", { buyerOrganizationId: null, codes })).toBe(true);
+    expect(resolvedAtCheckout("BUYER_ORGANIZATION_UNAUTHORIZED", { buyerOrganizationId: "org-1", codes })).toBe(false);
+    expect(resolvedAtCheckout("BUYER_ORGANIZATION_UNAUTHORIZED", { buyerOrganizationId: null, codes: new Set(["BUYER_ORGANIZATION_UNAUTHORIZED"]) })).toBe(false);
+  });
 });
 
 describe("Guest cart checkout", () => {

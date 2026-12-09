@@ -21,7 +21,7 @@ import { isApiError } from "@/lib/api/errors";
 import { marketplaceService } from "@/services/marketplace.service";
 import { useAuth } from "@/lib/auth/auth-context";
 import { DENIED, useBuyerEligibility } from "@/features/cart/components/buyer-eligibility";
-import { BLOCKER_TEXT, blockerText, identityBlockerText } from "@/features/cart/blockers";
+import { BLOCKER_TEXT, blockerText, identityBlockerText, resolvedAtCheckout } from "@/features/cart/blockers";
 import { formatDate, formatMoney, formatNumber } from "@/lib/utils/format";
 import { listingPath } from "@/lib/seo/site";
 import { cn } from "@/lib/utils/cn";
@@ -84,7 +84,11 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
   const elig = useBuyerEligibility(cart.buyerOrganizationId);
   const profile = useBuyerProfile();
   const e = elig.data;
-  const buyerBlocker = readiness?.blockers.find((b) => !b.listingId && BUYER_BLOCKERS.includes(b.code));
+  const codes = new Set((readiness?.blockers ?? []).map((b) => b.code));
+  // No company chosen yet: "choose the company" comes first; a "not authorised" computed without a company is not shown.
+  const buyerBlocker = readiness?.blockers.find(
+    (b) => !b.listingId && BUYER_BLOCKERS.includes(b.code) && !(b.code === "BUYER_ORGANIZATION_UNAUTHORIZED" && resolvedAtCheckout(b.code, { buyerOrganizationId: cart.buyerOrganizationId, codes })),
+  );
   const canBuy = !!e && e.canPurchase && e.eligible && !buyerBlocker;
   const p = profile.data;
   const notFound = isApiError(profile.error) && profile.error.code === "MARKETPLACE_BUYER_NOT_FOUND";
