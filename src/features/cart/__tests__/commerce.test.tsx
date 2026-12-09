@@ -61,12 +61,17 @@ describe("Stage 8A.2 server cart", () => {
     expect(screen.getByRole("button", { name: /Proceed to checkout/ })).toBeDisabled();
   });
 
-  it("never asks a verified seller owner to verify identity at buy time", async () => {
+  it("doesn't prompt to verify while the server is only re-checking a reused verification (REVALIDATION_UNAVAILABLE)", async () => {
     signIn();
-    const seller = { sellerId: S1, sellerType: "BUSINESS", displayName: "My Co", status: "ACTIVE", verificationStatus: "VERIFIED", onboardingStatus: "APPROVED", isOwner: true };
-    mockFetch([...sessionRoutes([seller]), cartRoute(() => ({ body: cart() })), empty, wishIds]);
+    mockFetch([
+      ...sessionRoutes([]),
+      cartRoute(() => ({ body: cart() })),
+      empty,
+      wishIds,
+      { method: "GET", path: "/api/v1/marketplace/buyer/eligibility", respond: () => ({ body: { success: true, data: { buyerId: "u-1", eligible: false, canPurchase: false, verificationStatus: "REVALIDATION_UNAVAILABLE", reason: null } } }) },
+    ]);
     page(<CartPage />, "/cart");
-    expect(await screen.findByText(/verified seller account already covers buying/)).toBeInTheDocument();
+    expect(await screen.findByText(/couldn't re-check your account just now/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Verify my identity" })).not.toBeInTheDocument();
   });
 

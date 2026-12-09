@@ -80,14 +80,17 @@ function useBuyerProfileQuery() {
   });
 }
 
-type Phase = "none" | "draft" | "reverify" | "review" | "rejected" | "verified" | "suspended";
+type Phase = "none" | "draft" | "reverify" | "revalidating" | "review" | "rejected" | "verified" | "suspended";
 function phaseOf(p: BuyerProfileDto | null): Phase {
   if (!p) return "none";
-  if (p.orgStatus === "SUSPENDED") return "suspended";
-  if (p.requiresReverification && !["SUBMITTED", "UNDER_REVIEW"].includes(p.verificationStatus)) return "reverify";
+  if (p.orgStatus === "SUSPENDED" || p.verificationStatus === "SUSPENDED") return "suspended";
+  // v1.2 §7: temporary dependency failure, verification not revoked.
+  if (p.verificationStatus === "REVALIDATION_UNAVAILABLE") return "revalidating";
+  if ((p.requiresReverification || p.verificationStatus === "REVERIFICATION_REQUIRED") && !["SUBMITTED", "UNDER_REVIEW", "PENDING_REVIEW"].includes(p.verificationStatus)) return "reverify";
   switch (p.verificationStatus) {
     case "SUBMITTED":
     case "UNDER_REVIEW":
+    case "PENDING_REVIEW":
       return "review";
     case "REJECTED":
       return "rejected";
@@ -174,7 +177,18 @@ function StatusCard({ phase, p, canPurchase, eligibilityLoaded }: { phase: Phase
     case "draft":
       return card("info", ShieldCheckIcon, "Complete identity verification", "Add your details, upload one ID and submit it for review. You can't purchase until it's approved.");
     case "reverify":
-      return card("warning", WarningCircleIcon, "Verification required again", <>Our verification rules have changed, so a new ID must be submitted before you can purchase.{p?.reverificationReason ? ` ${p.reverificationReason}` : ""}</>);
+      return card(
+        "warning",
+        WarningCircleIcon,
+        "Verification required again",
+        p?.isVerificationReused || p?.reusedSellerId ? (
+          <>Your buyer verification came from your seller account, which no longer qualifies. Submit one ID to keep buying.{p?.reverificationReason ? ` ${p.reverificationReason}` : ""}</>
+        ) : (
+          <>A new ID must be submitted before you can purchase.{p?.reverificationReason ? ` ${p.reverificationReason}` : ""}</>
+        ),
+      );
+    case "revalidating":
+      return card("info", ClockIcon, "Re-checking your account", "We couldn't re-check your seller account just now, so buying is paused for a moment. You don't need to do anything or verify again; try again shortly.");
     case "review":
       return card(
         p?.isOverdue || p?.reviewSlaStatus === "OVERDUE" ? "warning" : "info",
@@ -199,9 +213,9 @@ function StatusCard({ phase, p, canPurchase, eligibilityLoaded }: { phase: Phase
       return card(
         expired ? "warning" : "success",
         expired ? WarningCircleIcon : CheckCircleIcon,
-        p?.isVerificationReused ? "Verified through your seller account" : "Verified",
+        p?.isVerificationReused && canPurchase ? "Verified via your seller account" : "Verified",
         <>
-          {p?.isVerificationReused ? "Your identity was already verified when you set up selling on StockOut, so you don't need to verify again as a buyer. " : `Verified ${formatDate(p?.verifiedAtUtc)}. `}
+          {p?.isVerificationReused ? "Your seller account on StockOut is already verified, so you don't need to verify again as a buyer. " : `Verified ${formatDate(p?.verifiedAtUtc)}. `}
           {eligibilityLoaded ? (canPurchase ? "Your account can purchase." : "Purchasing is currently unavailable for your account. Contact StockOut support if this is unexpected.") : null}
           {expired && <span className="mt-1 block">Your ID expired on {formatDate(p?.documentExpiresAtUtc)}. You stay verified for now, but please keep your ID up to date; StockOut may ask you to verify again.</span>}
         </>,

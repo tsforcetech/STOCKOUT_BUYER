@@ -34,7 +34,10 @@ export const DENIED: Record<string, string> = {
   NOT_REGISTERED: "Verify your identity to buy on StockOut. You can keep adding to your cart in the meantime.",
   SUBMITTED: "Your verification is being reviewed. You can buy once it's approved.",
   REJECTED: "Your verification wasn't approved. Open Verification to see why and resubmit.",
+  PENDING_REVIEW: "Your verification is being reviewed. You can buy once it's approved.",
   REVERIFICATION_REQUIRED: "Please verify your identity again to keep buying.",
+  // v1.2 §7: temporary dependency failure. Verification is not revoked; purchase is paused until the re-check works.
+  REVALIDATION_UNAVAILABLE: "We couldn't re-check your account just now, so buying is paused for a moment. Please try again shortly. You don't need to verify again.",
 };
 
 /** Eligibility statuses that mean "choose / fix the purchasing company", not "verify your identity". */

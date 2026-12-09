@@ -41,7 +41,6 @@ jobs:
           VITE_FIREBASE_VAPID_KEY: BBSJ0Wta_A8eU4Dh76r09HbdulQEKpSYCnD29eAlFtrZ61-33K8RvfhZ07s-WOA6363RjpnkkF9L-JfewAHfFpU
           # Built app calls the API gateway directly (GitHub Pages cannot proxy /api).
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://stockout.flowb.io' }}
-          VITE_FREIGHT_FIXED_AED: "10"
           # Project site path: https://<owner>.github.io/<repo>/
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
       # SPA fallback: GitHub Pages serves 404.html for unknown paths, so deep links and refreshes work.
