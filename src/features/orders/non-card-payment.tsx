@@ -139,7 +139,7 @@ function PaymentBody({ p }: { p: BuyerPaymentStatusDto }) {
                     {formatMoney(e.claimedAmount, e.currency)}
                     {e.chequeNumber ? ` · cheque ${e.chequeNumber}` : e.bankTransactionRef ? ` · ${e.bankTransactionRef}` : ""}
                   </span>
-                  <span className="text-muted-foreground">{EVIDENCE_LABEL[e.verificationStatus] ?? e.verificationStatus.replace(/_/g, " ").toLowerCase()}</span>
+                  <span className="text-muted-foreground">{cleared && e.verificationStatus === "ACCEPTED" ? "Accepted" : EVIDENCE_LABEL[e.verificationStatus] ?? e.verificationStatus.replace(/_/g, " ").toLowerCase()}</span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   Sent {formatDateTime(e.submittedAtUtc)}
