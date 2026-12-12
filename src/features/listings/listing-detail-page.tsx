@@ -8,27 +8,18 @@ import { assetUrl } from "@/components/common/listing-image";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRightIcon,
-  CalendarBlankIcon,
   CaretRightIcon,
-  CurrencyCircleDollarIcon,
-  HashIcon,
-  HourglassMediumIcon,
   InfoIcon,
   MapPinIcon,
-  MedalIcon,
   PackageIcon,
   SealCheckIcon,
-  SparkleIcon,
-  SquaresFourIcon,
   StorefrontIcon,
-  TagIcon,
-  type Icon,
 } from "@phosphor-icons/react";
 import { ErrorState } from "@/components/feedback/states";
 import { Skeleton } from "@/components/ui/misc";
 import { listingsService } from "@/services/listings.service";
 import { isApiError } from "@/lib/api/errors";
-import { formatDate, formatMoney, formatNumber, humanize } from "@/lib/utils/format";
+import { formatMoney, formatNumber, humanize } from "@/lib/utils/format";
 import { searchHref } from "@/features/search/lib/search-params";
 import { useFavorites, type ListingSnapshot } from "@/lib/favorites/favorites-context";
 import { FavoriteButton } from "@/features/favorites/favorite-button";
@@ -44,7 +35,7 @@ import { ListingShareButton } from "./components/listing-share-button";
 import { ListingSafetyTips } from "./components/listing-safety-tips";
 import { ListingMobileBar } from "./components/listing-mobile-bar";
 import { VerifiedTag } from "./components/verified-tag";
-import { attributeDisplayValue } from "./lib/attribute-value";
+import { listingSpecGroups, SpecTable } from "./components/spec-table";
 
 function sortedImages(l: PublicListingDetailResponse) {
   if (l.galleryImages.length) return [...l.galleryImages].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.displayOrder - b.displayOrder);
@@ -95,28 +86,6 @@ function snapshotOf(l: PublicListingDetailResponse): ListingSnapshot {
     sellerId: l.seller.sellerId,
     place: placeOf(l) || null,
   };
-}
-
-type Spec = { label: string; value: string; icon?: Icon };
-
-function DefinitionGrid({ items }: { items: Spec[] }) {
-  return (
-    <dl className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-      {items.map(({ label, value, icon: ItemIcon }) => (
-        <div key={label} className="flex min-w-0 items-start gap-3 border-b border-border py-3">
-          {ItemIcon && (
-            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-cream-strong text-foreground">
-              <ItemIcon className="size-4" aria-hidden />
-            </span>
-          )}
-          <div className="min-w-0">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{value}</dd>
-          </div>
-        </div>
-      ))}
-    </dl>
-  );
 }
 
 export default function ListingDetailPage() {
@@ -207,22 +176,7 @@ export default function ListingDetailPage() {
     minOrderQty: l.minOrderQty ?? null,
     deliveryEligible: l.deliveryEligible ?? null,
   };
-  const specs = (
-    [
-      { label: "Category", value: l.categoryName, icon: SquaresFourIcon },
-      { label: "Brand", value: l.brandName, icon: TagIcon },
-      { label: "Condition", value: l.conditionName, icon: SparkleIcon },
-      { label: "Grade", value: l.gradeName, icon: MedalIcon },
-      { label: "Pricing", value: humanize(l.pricingMode), icon: CurrencyCircleDollarIcon },
-      { label: "Listing no.", value: l.listingNumber, icon: HashIcon },
-      { label: "Listed", value: formatDate(l.publishedAtUtc), icon: CalendarBlankIcon },
-      { label: "Available until", value: l.expiresAtUtc ? formatDate(l.expiresAtUtc) : null, icon: HourglassMediumIcon },
-    ] as Array<{ label: string; value: string | null; icon: Icon }>
-  ).filter((s): s is { label: string; value: string; icon: Icon } => !!s.value);
-  const attributes: Spec[] = l.attributes.map((a) => ({
-    label: a.name,
-    value: attributeDisplayValue(a) ?? "—",
-  }));
+  const specGroups = listingSpecGroups(l);
 
   return (
     <>
@@ -345,22 +299,14 @@ export default function ListingDetailPage() {
           </div>
 
           <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-2">
-            {specs.length > 0 && (
-              <section>
-                <h2 className="mb-2 font-heading text-xl font-bold text-foreground">Details</h2>
-                <DefinitionGrid items={specs} />
-              </section>
-            )}
+            <section aria-labelledby="product-details-heading">
+              <h2 id="product-details-heading" className="mb-3 font-heading text-xl font-bold text-foreground">Product details</h2>
+              <SpecTable groups={specGroups} />
+            </section>
             {l.description && (
               <section>
                 <h2 className="mb-3 font-heading text-xl font-bold text-foreground">Description</h2>
                 <p className="whitespace-pre-line break-words text-sm leading-6 text-body">{l.description}</p>
-              </section>
-            )}
-            {attributes.length > 0 && (
-              <section>
-                <h2 className="mb-2 font-heading text-xl font-bold text-foreground">Specifications</h2>
-                <DefinitionGrid items={attributes} />
               </section>
             )}
           </div>

@@ -22,8 +22,11 @@ interface AuthDialogValue {
   openAuth: (options?: OpenAuthOptions) => void;
   /** Runs `action` now when signed in; otherwise opens the popup and runs it after sign-in. */
   requireAuth: (action: () => void, reason?: string) => void;
-  /** onClick for a link to a signed-in page: anonymous visitors get the popup, then go to `to`. */
-  guardLink: (to: string, reason?: string) => (event: React.MouseEvent) => void;
+  /**
+   * onClick for a link to a signed-in page: anonymous visitors get the popup, then go to `to`.
+   * `mode` picks the form the popup opens on (default login); seller entry points open on registration.
+   */
+  guardLink: (to: string, reason?: string, mode?: "login" | "register") => (event: React.MouseEvent) => void;
 }
 
 const AuthDialogContext = React.createContext<AuthDialogValue | null>(null);
@@ -61,11 +64,11 @@ export function AuthDialogProvider({ children }: { children: React.ReactNode }) 
   );
 
   const guardLink = React.useCallback(
-    (to: string, reason?: string) => (event: React.MouseEvent) => {
+    (to: string, reason?: string, mode?: "login" | "register") => (event: React.MouseEvent) => {
       // While the session is still loading, or for new-tab clicks, the route guards handle it.
       if (status !== "anonymous" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
       event.preventDefault();
-      openAuth({ reason, onSuccess: () => navigate(to) });
+      openAuth({ mode, reason, onSuccess: () => navigate(to) });
     },
     [status, openAuth, navigate],
   );

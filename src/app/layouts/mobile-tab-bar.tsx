@@ -11,6 +11,7 @@ import { useFavorites } from "@/lib/favorites/favorites-context";
 import { cn } from "@/lib/utils/cn";
 import { useAuthDialog } from "@/features/auth/auth-dialog";
 import { sellHref } from "./site-header";
+import { SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 
 /** App-style bottom navigation on phones (dubizzle pattern): Home · Search · + Sell · Saved · Account. */
 export function MobileTabBar() {
@@ -54,7 +55,7 @@ export function MobileTabBar() {
         </NavLink>
         <NavLink
           to={sellHref(status, hasSeller)}
-          onClick={guardLink(sellHref(status, hasSeller), "Log in or create a free account to start selling.")}
+          onClick={guardLink(sellHref(status, hasSeller), SELLER_SIGNUP_REASON, "register")}
           className="flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-foreground"
         >
           <span className="-mt-6 flex size-12 items-center justify-center rounded-full bg-action text-action-foreground shadow-raised ring-4 ring-surface">

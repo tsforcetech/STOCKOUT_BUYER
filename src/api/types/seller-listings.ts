@@ -1015,6 +1015,19 @@ export interface PublicListingDetailResponse {
   galleryMediaUrls: string[];
   attributes: PublicListingAttributeDetailDto[];
   seller: PublishedListingSellerDto;
+  /** Per-unit weight and size (C# WeightPerUnitKg, LengthCm, WidthCm, HeightCm); null when the seller left them empty. */
+  weightPerUnitKg?: number | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  /** Description of the condition / grade (C# Condition.Description, Grade.Description). Not sent by the API yet. */
+  conditionDescription?: string | null;
+  gradeDescription?: string | null;
+  /** Warranty. Not sent by the API yet (no warranty fields on listings); the page shows "Not specified" until it is. */
+  hasWarranty?: boolean | null;
+  warrantyMonths?: number | null;
+  warrantyProvider?: string | null;
+  warrantyNotes?: string | null;
 }
 
 /** C# PublicListingUnavailableResponse (HTTP 410: SUSPENDED/EXPIRED or seller not in good standing). */

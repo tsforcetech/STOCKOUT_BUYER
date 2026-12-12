@@ -14,6 +14,8 @@ import { categoryIcon } from "@/features/categories/category-icon";
 import { useFavorites } from "@/lib/favorites/favorites-context";
 import { catalogService } from "@/services/catalog.service";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useAuthDialog } from "@/features/auth/auth-dialog";
+import { SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { useSeo } from "@/lib/seo/use-seo";
@@ -108,6 +110,7 @@ export default function HomePage() {
   const [emirate, setEmirate] = useStoredEmirate();
   const [categoryId, setCategoryId] = React.useState("");
   const { actor, status } = useAuth();
+  const { guardLink } = useAuthDialog();
   const tree = useQuery({
     queryKey: ["catalog", "tree"],
     queryFn: ({ signal }) => catalogService.categoryTree(signal),
@@ -299,6 +302,7 @@ export default function HomePage() {
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
                 to={isSeller ? "/seller" : "/seller/onboarding"}
+                onClick={guardLink(isSeller ? "/seller" : "/seller/onboarding", SELLER_SIGNUP_REASON, "register")}
                 className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-sm font-medium text-ink-foreground transition-colors hover:bg-ink-hover"
               >
                 {isSeller ? "Go to seller portal" : "Create seller account"} <ArrowRightIcon className="size-4" />

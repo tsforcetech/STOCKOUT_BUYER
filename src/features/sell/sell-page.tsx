@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import { ArrowRightIcon, CheckCircleIcon, IdentificationCardIcon, ListPlusIcon, MagnifyingGlassIcon, SealCheckIcon, StackIcon, StorefrontIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useAuthDialog } from "@/features/auth/auth-dialog";
+import { SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 
 const STEPS = [
   { icon: IdentificationCardIcon, title: "Open a seller account", text: "Register as a business or an individual. It takes a couple of minutes." },
@@ -19,6 +21,7 @@ const PERKS = [
 /** Landing for the Figma "Sell a Product" entry points. Describes only the flow the platform supports today. */
 export default function SellPage() {
   const { status, actor } = useAuth();
+  const { guardLink } = useAuthDialog();
   const hasSeller = (actor?.sellerContexts.length ?? 0) > 0;
   const cta = status === "authenticated" && hasSeller ? { to: "/seller", label: "Go to seller portal" } : { to: "/seller/onboarding", label: "Create seller account" };
   return (
@@ -36,7 +39,7 @@ export default function SellPage() {
             </h1>
             <p className="mt-4 max-w-xl text-base text-white/75">Turn surplus construction and industrial materials into revenue — and keep them out of landfill.</p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Link to={cta.to} className="inline-flex h-12 items-center gap-2 rounded-full bg-action px-7 text-base font-semibold text-action-foreground transition-colors hover:bg-action-hover">
+              <Link to={cta.to} onClick={guardLink(cta.to, SELLER_SIGNUP_REASON, "register")} className="inline-flex h-12 items-center gap-2 rounded-full bg-action px-7 text-base font-semibold text-action-foreground transition-colors hover:bg-action-hover">
                 {cta.label} <ArrowRightIcon className="size-5" />
               </Link>
               <a href="#how-it-works" className="text-sm font-medium text-white/80 underline underline-offset-4 hover:text-white">

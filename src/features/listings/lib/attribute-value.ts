@@ -8,6 +8,8 @@ const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
  */
 export function attributeDisplayValue(a: { textValue: string | null; numValue: number | null; numericValue?: number | null }): string | null {
   const text = a.textValue?.trim();
+  // Yes/no attributes arrive as the strings "true"/"false".
+  if (text && /^(true|false)$/i.test(text)) return text.toLowerCase() === "true" ? "Yes" : "No";
   if (text && !PLAIN_NUMBER.test(text)) return text;
   const num = a.numValue ?? a.numericValue ?? (text ? Number(text) : null);
   return num !== null && Number.isFinite(num) ? formatNumber(num) : null;

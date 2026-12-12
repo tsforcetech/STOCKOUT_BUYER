@@ -29,6 +29,7 @@ import { Logo } from "@/components/common/logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useAuthDialog } from "@/features/auth/auth-dialog";
+import { SELLER_ONBOARDING_PATH, SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 import { useTheme } from "@/app/providers/theme";
 import { useCart } from "@/lib/cart/cart-context";
 import { useFavorites } from "@/lib/favorites/favorites-context";
@@ -235,6 +236,22 @@ function LoginButton() {
   );
 }
 
+/** Registration first, then straight on to the seller profile set-up, so new users always know the next step. */
+function RegisterButton({ className }: { className?: string }) {
+  const { openAuth } = useAuthDialog();
+  const navigate = useNavigate();
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      className={cn("h-10 px-5", className)}
+      onClick={() => openAuth({ mode: "register", reason: SELLER_SIGNUP_REASON, onSuccess: () => navigate(SELLER_ONBOARDING_PATH) })}
+    >
+      Register
+    </Button>
+  );
+}
+
 function SellerEntry({ compact = false }: { compact?: boolean }) {
   const { status, actor } = useAuth();
   const { guardLink } = useAuthDialog();
@@ -243,14 +260,14 @@ function SellerEntry({ compact = false }: { compact?: boolean }) {
   if (status === "initializing") return null;
   const target =
     status !== "authenticated"
-      ? { to: "/seller", label: "Start selling" }
+      ? { to: SELLER_ONBOARDING_PATH, label: "Start selling" }
       : hasSeller
         ? { to: "/seller", label: "Seller portal" }
         : { to: "/seller/onboarding", label: "Start selling" };
   return (
     <Link
       to={target.to}
-      onClick={guardLink(target.to, "Log in or create a free account to start selling.")}
+      onClick={guardLink(target.to, SELLER_SIGNUP_REASON, "register")}
       className={cn(
         "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3 font-heading text-[15px] font-bold text-foreground transition-colors hover:bg-surface-muted",
         compact && "w-full justify-center border border-foreground",
@@ -575,7 +592,10 @@ export function SiteHeader() {
             {status === "authenticated" ? (
               <AccountMenu />
             ) : status === "anonymous" ? (
-              <LoginButton />
+              <>
+                <RegisterButton className="hidden sm:inline-flex" />
+                <LoginButton />
+              </>
             ) : (
               <span className="h-10 w-20 animate-pulse rounded-full bg-surface-muted" />
             )}
@@ -666,8 +686,9 @@ export function SiteHeader() {
                 {c.name}
               </Link>
             ))}
-            <div className="mt-3 border-t border-border pt-4">
+            <div className="mt-3 flex flex-col gap-2 border-t border-border pt-4">
               <SellerEntry compact />
+              {status === "anonymous" && <RegisterButton className="w-full sm:hidden" />}
             </div>
           </nav>
         </div>
