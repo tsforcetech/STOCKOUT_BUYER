@@ -1,12 +1,15 @@
 import type { PublicListingDetailResponse } from "@/api/types/seller-listings";
 import { formatDate, formatNumber, humanize } from "@/lib/utils/format";
 import { attributeDisplayValue } from "../lib/attribute-value";
+import { isDatasheet } from "../lib/listing-documents";
 
 export interface SpecRow {
   label: string;
   value: string;
   /** Muted styling for "Not specified" style placeholders. */
   missing?: boolean;
+  /** Download links shown instead of the plain value (datasheets, certificates). */
+  links?: Array<{ label: string; href: string }>;
 }
 
 export interface SpecGroup {
@@ -34,18 +37,47 @@ function cm(v: number | null | undefined) {
   return v == null ? null : `${formatNumber(v)} cm`;
 }
 
+function attrValue(l: PublicListingDetailResponse, code: string): string | null {
+  const a = l.attributes?.find((x) => x.code === code);
+  return a ? attributeDisplayValue(a) : null;
+}
+
 function warrantyText(l: PublicListingDetailResponse): string | null {
   if (l.hasWarranty === false) return "No warranty";
-  if (l.hasWarranty !== true && l.warrantyMonths == null) return null;
-  const months = l.warrantyMonths;
-  if (months == null) return "Yes";
-  if (months % 12 === 0) return `${months / 12} year${months === 12 ? "" : "s"}`;
-  return `${months} month${months === 1 ? "" : "s"}`;
+  const fromAttr = attrValue(l, "warranty_months");
+  const months = l.warrantyMonths ?? (fromAttr != null && /^\d+$/.test(fromAttr) ? Number(fromAttr) : null);
+  if (months === 0) return "No warranty";
+  if (months == null) return l.hasWarranty ? "Yes" : null;
+  const text = months % 12 === 0 ? `${months / 12} year${months === 12 ? "" : "s"}` : `${months} month${months === 1 ? "" : "s"}`;
+  return `${text} remaining`;
 }
 
 /**
- * Every detail of a listing in labelled groups, for a single easy-to-scan table. Condition and warranty are always
- * listed (with "Not specified by seller" when empty) so buyers can see what is and isn't covered.
+ * The owner's specification sheet, in this order (Specifications.docx). Every row is always shown; empty ones read
+ * "Not specified by seller". Item description is the Description section below the table.
+ */
+const SHEET: Array<{ label: string; value: (l: PublicListingDetailResponse) => string | null | undefined; codes?: string[] }> = [
+  { label: "Category", value: (l) => (l.categoryBreadcrumb?.length ? l.categoryBreadcrumb.join(" › ") : l.categoryName) },
+  { label: "Item type", value: (l) => attrValue(l, "item_type"), codes: ["item_type"] },
+  { label: "Material", value: (l) => attrValue(l, "material"), codes: ["material"] },
+  { label: "Grade", value: (l) => (l.gradeName ? (l.gradeDescription ? `${l.gradeName} – ${l.gradeDescription}` : l.gradeName) : null) },
+  { label: "Class", value: (l) => attrValue(l, "item_class"), codes: ["item_class"] },
+  { label: "Size 1", value: (l) => attrValue(l, "size_1"), codes: ["size_1"] },
+  { label: "Size 2", value: (l) => attrValue(l, "size_2"), codes: ["size_2"] },
+  { label: "Standard", value: (l) => attrValue(l, "standard"), codes: ["standard"] },
+  { label: "Brand", value: (l) => l.brandName },
+  { label: "Country of origin", value: (l) => attrValue(l, "country_of_origin"), codes: ["country_of_origin"] },
+  { label: "Warranty", value: warrantyText, codes: ["warranty_months"] },
+  { label: "Condition", value: (l) => (l.conditionName ? (l.conditionDescription ? `${l.conditionName} – ${l.conditionDescription}` : l.conditionName) : null) },
+  { label: "Purchased year", value: (l) => attrValue(l, "purchased_year"), codes: ["purchased_year"] },
+  { label: "Certification", value: (l) => attrValue(l, "certification"), codes: ["certification"] },
+  { label: "Location", value: (l) => [l.location?.city, l.location?.stateOrEmirate].filter(Boolean).join(", ") || null },
+];
+const SHEET_CODES = new Set(SHEET.flatMap((r) => r.codes ?? []));
+
+/**
+ * Every detail of a listing in labelled groups, for a single easy-to-scan table: the specification sheet first
+ * (always complete), then the category's other specifications, size & weight, quantity & delivery.
  */
 export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
   const unit = l.quantityUnitName ?? l.quantityUnitSymbol ?? l.unitOfMeasure;
@@ -54,29 +86,24 @@ export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
     : null;
   const delivery = [l.deliveryEligible ? "Delivery" : null, l.selfCollectionEligible ? "Self-collection" : null].filter(Boolean).join(", ");
 
+  const docs = [...(l.documents ?? [])].sort((a, b) => a.displayOrder - b.displayOrder);
+  const sheets = docs.filter((d) => isDatasheet(d.documentType));
+  const otherDocs = docs.filter((d) => !isDatasheet(d.documentType));
+  const link = (d: (typeof docs)[number], i: number, all: typeof docs) => ({ label: `${d.documentType || "Document"}${all.length > 1 ? ` ${i + 1}` : ""} (download)`, href: d.cdnUrl });
+  const sheetRows = SHEET.map((r) => requiredRow(r.label, r.value(l)));
+  // "Datasheet / Catalogue" sits after Certification, before Location (Specifications.docx order).
+  sheetRows.splice(sheetRows.length - 1, 0, sheets.length
+    ? { label: "Datasheet / Catalogue", value: "", links: sheets.map((d, i) => link(d, i, sheets)) }
+    : { label: "Datasheet / Catalogue", value: "Not available", missing: true });
+
   const groups: SpecGroup[] = [
+    { title: "Specifications", rows: sheetRows },
+    { title: "Documents", rows: otherDocs.map((d, i) => ({ label: d.documentType || "Document", value: "", links: [link(d, i, [d])] })) },
     {
-      title: "Product",
-      rows: compact([
-        requiredRow("Brand", l.brandName),
-        row("Category", l.categoryBreadcrumb?.length ? l.categoryBreadcrumb.join(" › ") : l.categoryName),
-        row("Listing no.", l.listingNumber),
-      ]),
-    },
-    {
-      title: "Condition & warranty",
-      rows: compact([
-        requiredRow("Condition", l.conditionName),
-        row("Condition details", l.conditionDescription),
-        l.gradeName ? requiredRow("Grade", l.gradeDescription ? `${l.gradeName} – ${l.gradeDescription}` : l.gradeName) : null,
-        requiredRow("Warranty", warrantyText(l)),
-        row("Warranty provider", l.warrantyProvider),
-        row("Warranty notes", l.warrantyNotes),
-      ]),
-    },
-    {
-      title: "Specifications",
-      rows: (l.attributes ?? []).map((a) => ({ label: a.name, value: attributeDisplayValue(a) ?? "—", missing: attributeDisplayValue(a) == null })),
+      title: "More specifications",
+      rows: (l.attributes ?? [])
+        .filter((a) => !SHEET_CODES.has(a.code))
+        .map((a) => ({ label: a.name, value: attributeDisplayValue(a) ?? "—", missing: attributeDisplayValue(a) == null })),
     },
     {
       title: "Size & weight",
@@ -95,6 +122,7 @@ export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
         row("Minimum order", l.minOrderQty ? `${formatNumber(l.minOrderQty)}${l.quantityUnitSymbol ? ` ${l.quantityUnitSymbol}` : ""}` : null),
         row("Pricing", humanize(l.pricingMode)),
         row("Fulfilment", delivery || null),
+        row("Listing no.", l.listingNumber),
         row("Listed", formatDate(l.publishedAtUtc)),
         row("Available until", l.expiresAtUtc ? formatDate(l.expiresAtUtc) : null),
       ]),
@@ -121,7 +149,17 @@ export function SpecTable({ groups }: { groups: SpecGroup[] }) {
                   {r.label}
                 </th>
                 <td className={r.missing ? "px-4 py-2.5 align-top italic text-muted-foreground" : "break-words px-4 py-2.5 align-top font-medium text-foreground"}>
-                  {r.value}
+                  {r.links?.length ? (
+                    <span className="flex flex-col gap-1">
+                      {r.links.map((a) => (
+                        <a key={a.href} href={a.href} target="_blank" rel="noopener noreferrer" className="w-fit text-foreground underline underline-offset-4 hover:text-muted-foreground">
+                          {a.label}
+                        </a>
+                      ))}
+                    </span>
+                  ) : (
+                    r.value
+                  )}
                 </td>
               </tr>
             ))}

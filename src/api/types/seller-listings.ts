@@ -1028,6 +1028,16 @@ export interface PublicListingDetailResponse {
   warrantyMonths?: number | null;
   warrantyProvider?: string | null;
   warrantyNotes?: string | null;
+  /** Published DOCUMENT attachments (datasheet, catalogue, certificates…). Older API versions omit it. */
+  documents?: PublicListingDocumentDto[];
+}
+
+/** C# PublicListingDocumentDto. */
+export interface PublicListingDocumentDto {
+  fileAssetId: Guid;
+  cdnUrl: string;
+  documentType: string | null;
+  displayOrder: number;
 }
 
 /** C# PublicListingUnavailableResponse (HTTP 410: SUSPENDED/EXPIRED or seller not in good standing). */

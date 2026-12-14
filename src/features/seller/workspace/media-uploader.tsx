@@ -1,7 +1,8 @@
 import * as React from "react";
 import { ArrowClockwiseIcon, FileTextIcon, ImagesIcon, UploadSimpleIcon, XIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/input";
+import { LISTING_DOCUMENT_TYPES } from "@/features/listings/lib/listing-documents";
 import { FormField } from "@/components/forms/form-field";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { formatBytes } from "@/lib/utils/format";
@@ -43,7 +44,7 @@ function check(file: File, mediaType: ListingMediaType): string | null {
 /** Upload (files service) → attach (listing media). Failed attaches keep the uploaded file id for retry. */
 export function MediaUploader({ disabled, attach, imageSlots, documentSlots }: Props) {
   const [items, setItems] = React.useState<UploadItem[]>([]);
-  const [docType, setDocType] = React.useState("");
+  const [docType, setDocType] = React.useState<string>(LISTING_DOCUMENT_TYPES[0]);
   const [docFile, setDocFile] = React.useState<File | null>(null);
   const [localError, setLocalError] = React.useState<string | null>(null);
   const docInput = React.useRef<HTMLInputElement>(null);
@@ -116,7 +117,7 @@ export function MediaUploader({ disabled, attach, imageSlots, documentSlots }: P
             </span>
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">Add a document</p>
-              <p className="text-xs text-muted-foreground">Spec sheet, certificate, invoice… PDF, JPG or PNG · up to {formatBytes(M.DOCUMENT_MAX_BYTES)}</p>
+              <p className="text-xs text-muted-foreground">Datasheet / catalogue, certificate, test report… PDF, JPG or PNG · up to {formatBytes(M.DOCUMENT_MAX_BYTES)}</p>
             </div>
           </div>
           <FormField label="File" htmlFor="listingDocFile">
@@ -130,8 +131,14 @@ export function MediaUploader({ disabled, attach, imageSlots, documentSlots }: P
             />
           </FormField>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <FormField label="Document type (optional)" htmlFor="listingDocType" className="min-w-0 flex-1">
-              <Input placeholder="e.g. Spec sheet" value={docType} maxLength={M.DOCUMENT_TYPE_MAX_LENGTH} disabled={disabled} onChange={(e) => setDocType(e.target.value)} />
+            <FormField label="Document type" htmlFor="listingDocType" className="min-w-0 flex-1">
+              <NativeSelect value={docType} disabled={disabled} onChange={(e) => setDocType(e.target.value)}>
+                {LISTING_DOCUMENT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </NativeSelect>
             </FormField>
             <Button
               variant="secondary"
@@ -140,7 +147,7 @@ export function MediaUploader({ disabled, attach, imageSlots, documentSlots }: P
                 if (!docFile) return;
                 enqueue([docFile], "DOCUMENT", docType.trim() || null);
                 setDocFile(null);
-                setDocType("");
+                setDocType(LISTING_DOCUMENT_TYPES[0]);
                 if (docInput.current) docInput.current.value = "";
               }}
             >
