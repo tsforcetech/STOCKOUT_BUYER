@@ -2,6 +2,7 @@ import type { PublicListingDetailResponse } from "@/api/types/seller-listings";
 import { formatDate, formatNumber, humanize } from "@/lib/utils/format";
 import { attributeDisplayValue } from "../lib/attribute-value";
 import { isDatasheet } from "../lib/listing-documents";
+import { assetUrl } from "@/components/common/listing-image";
 
 export interface SpecRow {
   label: string;
@@ -89,7 +90,7 @@ export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
   const docs = [...(l.documents ?? [])].sort((a, b) => a.displayOrder - b.displayOrder);
   const sheets = docs.filter((d) => isDatasheet(d.documentType));
   const otherDocs = docs.filter((d) => !isDatasheet(d.documentType));
-  const link = (d: (typeof docs)[number], i: number, all: typeof docs) => ({ label: `${d.documentType || "Document"}${all.length > 1 ? ` ${i + 1}` : ""} (download)`, href: d.cdnUrl });
+  const link = (d: (typeof docs)[number], i: number, all: typeof docs) => ({ label: `${d.documentType || "Document"}${all.length > 1 ? ` ${i + 1}` : ""} (download)`, href: assetUrl(d.cdnUrl) ?? d.cdnUrl });
   const sheetRows = SHEET.map((r) => requiredRow(r.label, r.value(l)));
   // "Datasheet / Catalogue" sits after Certification, before Location (Specifications.docx order).
   sheetRows.splice(sheetRows.length - 1, 0, sheets.length
