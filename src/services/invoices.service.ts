@@ -12,6 +12,10 @@ export const invoiceKeys = {
 
 export const invoicesService = {
   buyerOrderInvoices: (orderId: string, signal?: AbortSignal) => http.get<OrderInvoicesBundleDto>(`/api/v1/buyer/orders/${seg(orderId)}/invoices`, { signal }),
+  /** One invoice by id (used to open the order an INVOICE notification is about). */
+  buyerInvoice: (invoiceId: string, signal?: AbortSignal) => http.get<InvoiceSummaryDto>(`/api/v1/buyer/invoices/${seg(invoiceId)}`, { signal }),
+  sellerInvoice: (sellerId: string, invoiceId: string, signal?: AbortSignal) =>
+    http.get<InvoiceSummaryDto>(`/api/v1/seller/invoices/${seg(invoiceId)}`, { query: { sellerId }, signal }),
   buyerPdf: (invoiceId: string, inline: boolean) => http.get<Blob>(`/api/v1/buyer/invoices/${seg(invoiceId)}/pdf`, { query: { inline }, responseType: "blob" }),
   sellerInvoices: (sellerId: string, subOrderId: string, signal?: AbortSignal) =>
     http.get<InvoiceSummaryDto[]>(`/api/v1/seller/orders/${seg(subOrderId)}/invoices`, { query: { sellerId }, signal }),

@@ -50,6 +50,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: "seller/onboarding", lazy: page(() => import("@/features/seller/onboarding-page")) },
               { path: "checkout", lazy: page(() => import("@/features/checkout/checkout-page")) },
+              { path: "go/invoice/:invoiceId", lazy: page(() => import("@/features/notifications/open-invoice-page")) },
               { path: "checkout/complete/:orderId", lazy: page(() => import("@/features/checkout/order-confirmation-page")) },
               {
                 path: "account",

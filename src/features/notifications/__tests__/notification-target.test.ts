@@ -12,6 +12,14 @@ describe("order notifications (handoff 26 Nov §5)", () => {
     expect(notificationHref({ navigationTarget: null, relatedEntityType: "ORDER", relatedEntityId: ID })).toBe(`/account/orders/${ID}`);
     expect(notificationHref({ navigationTarget: null, relatedEntityType: "SUB_ORDER", relatedEntityId: ID })).toBe(`/seller/orders/${ID}`);
   });
+  it("opens the document each seller notification is about", () => {
+    const at = (type: string) => notificationHref({ navigationTarget: null, relatedEntityType: type, relatedEntityId: ID });
+    expect(at("LISTING")).toBe(`/seller/listings/${ID}`);
+    expect(at("INVOICE")).toBe(`/go/invoice/${ID}`);
+    expect(at("SELLER_ORGANIZATION")).toBe("/seller/business");
+    expect(at("BULK_IMPORT")).toBe(`/seller/listings/import/${ID}`);
+    expect(at("BUYER_VERIFICATION")).toBe("/account/verification");
+  });
   it("never follows admin or unsafe targets on the buyer site", () => {
     expect(notificationHref({ navigationTarget: `/admin/orders/${ID}`, relatedEntityType: "ORDER", relatedEntityId: ID })).toBe(`/account/orders/${ID}`);
     expect(notificationHref({ navigationTarget: "javascript:alert(1)", relatedEntityType: null })).toBeNull();

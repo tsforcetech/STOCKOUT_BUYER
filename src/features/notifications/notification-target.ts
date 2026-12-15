@@ -15,6 +15,12 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 const BY_ENTITY: Record<string, string> = {
   SAVED_SEARCH: "/account/saved-searches",
   BUYER_VERIFICATION: "/account/verification",
+  SELLER_ORGANIZATION: "/seller/business",
+  SELLER_VERIFICATION: "/seller/business",
+  PAYOUT: "/seller/payout-settings",
+  SELLER_PAYOUT: "/seller/payout-settings",
+  LISTING_CORRECTION: "/seller/corrections",
+  CORRECTION: "/seller/corrections",
 };
 
 /** Handoff 26 Nov §5: order notifications open the order (buyer) or the seller's part (seller). */
@@ -23,6 +29,13 @@ const BY_ENTITY_ID: Record<string, (id: string) => string> = {
   ORDER: (id) => `/account/orders/${id}`,
   SUB_ORDER: (id) => `/seller/orders/${id}`,
   SUBORDER: (id) => `/seller/orders/${id}`,
+  /** The seller's own listing (admin updates, approvals, change requests). */
+  LISTING: (id) => `/seller/listings/${id}`,
+  BULK_IMPORT: (id) => `/seller/listings/import/${id}`,
+  IMPORT_JOB: (id) => `/seller/listings/import/${id}`,
+  BULK_IMPORT_JOB: (id) => `/seller/listings/import/${id}`,
+  /** Invoices live on their order: /go/invoice looks the order up, then opens it. */
+  INVOICE: (id) => `/go/invoice/${id}`,
 };
 
 /** The server's canonical targets (handoff §5) mapped to this site's routes; admin targets don't exist here. */
