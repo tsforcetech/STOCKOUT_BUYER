@@ -16,8 +16,9 @@ const MESSAGES: Record<string, string> = {
   INVALID_ROW_VERSION: "This order needs reloading. We've refreshed it; try again.",
   MANDATORY_REJECTION_REASON: "Tell the buyer why you're rejecting this order.",
   SUB_ORDER_NOT_FOUND: "This order no longer exists.",
+  ORDER_PAYMENT_NOT_CLEARED: "The buyer's payment hasn't cleared yet, so this order can't be confirmed. You'll be able to confirm once StockOut receives the funds.",
 };
-const RELOAD = new Set(["SUB_ORDER_FINALIZED_BY_ADMIN", "SUB_ORDER_CONCURRENCY_CONFLICT", "CONCURRENCY_CONFLICT", "INVALID_ROW_VERSION"]);
+const RELOAD = new Set(["SUB_ORDER_FINALIZED_BY_ADMIN", "SUB_ORDER_CONCURRENCY_CONFLICT", "CONCURRENCY_CONFLICT", "INVALID_ROW_VERSION", "ORDER_PAYMENT_NOT_CLEARED"]);
 
 /**
  * Stage 8C.9 seller decision: confirm, or reject with a mandatory reason. Allowed while the suborder awaits

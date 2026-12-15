@@ -18,6 +18,7 @@ import { BuyerShipmentTracking, SellerShipmentTracking } from "../shipment-track
 import { BuyerOrderInvoices } from "../invoices-section";
 import { SellerDecision } from "../seller-decision";
 import { BuyerOrderImpact } from "@/features/sustainability/impact-report";
+import { isRev01 } from "@/lib/orders/policy-version";
 
 /**
  * Read-only order views for the Stage 8C DTOs. Everything shown (amounts, statuses, dates) comes from the API response;
@@ -182,6 +183,8 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
   // One status for the buyer, worked out from the sellers' parts (the parent order status lags behind, OJ-14).
   const head = buyerOrderHeadline(order.subOrders, order.status);
   const pay = useOrderPaymentEntry(order);
+  // Rev.01: StockOut buys from each seller and resells to the buyer (stored per order; older orders keep the agent model).
+  const rev01 = isRev01(order);
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <div className="min-w-0 space-y-4 lg:col-start-1">
@@ -216,7 +219,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-surface-muted px-4 py-3">
                 <p className="flex min-w-0 items-center gap-2 font-bold text-foreground">
                   <StorefrontIcon className="size-4 shrink-0" aria-hidden />
-                  <span className="truncate">{s.sellerTradingName || s.sellerLegalName || "Seller"}</span>
+                  <span className="truncate">{rev01 ? `Supplied by ${s.sellerTradingName || s.sellerLegalName || "seller"}` : s.sellerTradingName || s.sellerLegalName || "Seller"}</span>
                 </p>
                 <span className="text-xs text-muted-foreground">{s.subOrderNumber}</span>
                 <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -234,7 +237,14 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
               {s.sellerRejectionReason && <p className="border-b border-border bg-danger-soft px-4 py-2 text-sm text-danger-soft-foreground">Seller&apos;s reason: {s.sellerRejectionReason}</p>}
               <Lines items={s.items} link />
               <div className="border-t border-border px-4 py-3">
-                <Amounts currency={order.currency} rows={[["Materials", s.materialSubtotal], ["VAT", s.applicableMaterialVat], ["Seller total", s.subOrderTotal, true]]} />
+                <Amounts
+                  currency={order.currency}
+                  rows={[
+                    ["Materials", s.materialSubtotal],
+                    ["VAT", rev01 && s.buyerMaterialVatAmount != null ? s.buyerMaterialVatAmount : s.applicableMaterialVat],
+                    [rev01 ? "Total" : "Seller total", s.subOrderTotal, true],
+                  ]}
+                />
                 <div className="-mb-1 mt-1 flex justify-end">
                   <CancelSellerPart order={order} sub={s} />
                 </div>
@@ -263,13 +273,19 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
           <span className="text-muted-foreground">Payment</span>
           <StatusBadge entry={pay} />
         </div>
+        {order.paidAtUtc && <p className="text-xs text-muted-foreground">Paid {formatDateTime(order.paidAtUtc)}</p>}
         {order.paymentReference && <p className="break-all text-xs text-muted-foreground">Payment reference {order.paymentReference}</p>}
+        {rev01 && (
+          <p className="rounded-lg bg-surface-muted p-3 text-xs leading-5 text-body" data-testid="rev01-note">
+            You&apos;re buying from StockOut. StockOut buys these items from the seller and resells them to you, so your tax invoice comes from StockOut.
+          </p>
+        )}
         <p className="rounded-lg bg-cream p-3 text-xs leading-5 text-body">Amounts are shown as recorded on the order. This page isn&apos;t a tax invoice.</p>
         <DeliveryAddressCard order={order} />
         <CancelOrderCard order={order} />
       </aside>
       <div className="min-w-0 space-y-4 lg:col-start-1">
-        <BuyerOrderInvoices orderId={order.orderId} />
+        <BuyerOrderInvoices orderId={order.orderId} rev01={rev01} />
         {ORDER_API.sustainabilityReports && <BuyerOrderImpact orderId={order.orderId} />}
         <History history={order.statusHistory} who="buyer" />
       </div>
@@ -411,6 +427,7 @@ export function SellerSubOrderDetail({ sub, actions, children }: { sub: SellerSu
             <Amounts currency={currency} rows={[["Materials", sub.materialSubtotal], ["VAT", sub.applicableMaterialVat], ["Seller total", sub.subOrderTotal, true]]} />
           </div>
         </section>
+        {isRev01(sub) && <SellerRev01Payout sub={sub} currency={currency} />}
         <section className="rounded-2xl border border-border bg-surface p-4 text-sm" aria-label="Delivery and payout">
           <h2 className="font-heading text-lg font-bold text-foreground">Delivery & payout</h2>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -423,7 +440,7 @@ export function SellerSubOrderDetail({ sub, actions, children }: { sub: SellerSu
               value={sub.isDeliveryProofVerified ? `Verified ${formatDateTime(sub.deliveryProofVerifiedAtUtc)}${sub.deliveryProofReference ? ` · ref ${sub.deliveryProofReference}` : ""}` : "Not verified yet"}
             />
             <Field
-              label="Holding period"
+              label={isRev01(sub) ? "Buyer acceptance window" : "Holding period"}
               value={
                 sub.holdingPeriodStartDateUtc && sub.holdingPeriodEndDateUtc
                   ? `${formatDate(sub.holdingPeriodStartDateUtc)} – ${formatDate(sub.holdingPeriodEndDateUtc)}`
@@ -444,6 +461,37 @@ export function SellerSubOrderDetail({ sub, actions, children }: { sub: SellerSu
         <History history={sub.statusHistory} who="seller" />
       </div>
     </div>
+  );
+}
+
+/**
+ * Rev.01 seller payout (BD060): StockOut buys these items from the seller. Every amount and date is the server's; the
+ * payout is a bank transfer to the seller's verified IBAN, sent only after the buyer acceptance window and any hold.
+ */
+function SellerRev01Payout({ sub, currency }: { sub: SellerSubOrderDto; currency: string }) {
+  const fee = (sub.serviceChargeAmount ?? 0) + (sub.serviceChargeVatAmount ?? 0);
+  return (
+    <section className="rounded-2xl border border-border bg-surface p-4 text-sm" aria-label="Your sale to StockOut" data-testid="rev01-payout">
+      <h2 className="font-heading text-lg font-bold text-foreground">Your sale to StockOut</h2>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">StockOut buys these items from you and resells them to the buyer. You invoice StockOut; StockOut pays you by bank transfer.</p>
+      <div className="mt-3">
+        <Amounts
+          currency={currency}
+          rows={[
+            ["Your invoice to StockOut", sub.sellerInvoiceAmount ?? 0],
+            ...(sub.sellerMaterialVatAmount ? ([["of which VAT", sub.sellerMaterialVatAmount]] as [string, number][]) : []),
+            ["StockOut service charge (incl. VAT)", -fee],
+            ["Expected payout", sub.expectedSellerPayoutAmount ?? 0, true],
+          ]}
+        />
+      </div>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+        <Field label="Paid by buyer" value={sub.paidAtUtc ? formatDateTime(sub.paidAtUtc) : "Not yet"} />
+        <Field label="Payout due" value={sub.payoutDueDateUtc ? formatDate(sub.payoutDueDateUtc) : "Set once the buyer accepts or the acceptance window ends"} />
+        {sub.bankPayoutReference && <Field label="Bank transfer reference" value={sub.bankPayoutReference} />}
+        <Field label="Bank transfer" value={sub.bankPayoutConfirmedAtUtc ? `Confirmed ${formatDateTime(sub.bankPayoutConfirmedAtUtc)}` : "Not sent yet"} />
+      </dl>
+    </section>
   );
 }
 

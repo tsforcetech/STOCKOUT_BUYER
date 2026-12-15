@@ -1,4 +1,5 @@
 import { formatDateTime } from "@/lib/utils/format";
+import { isRev01 } from "@/lib/orders/policy-version";
 
 /** Display labels and badge tones for the order enums (src/api/types/orders.ts). Unknown values are shown humanised, never guessed. */
 type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "primary" | "outline";
@@ -97,8 +98,11 @@ export const statusIs = (value: string | null | undefined, name: string) => !!va
  * so the buyer sees one status instead of "Confirmed" + "Not started" side by side.
  */
 export type BuyerStep = Entry & { key: string; next: string };
-export function buyerStep(s: { status: string; fulfillmentStatus?: string | null; fulfillmentMethod?: string | null; confirmationDeadlineUtc?: string | null }): BuyerStep {
+export function buyerStep(s: { status: string; fulfillmentStatus?: string | null; fulfillmentMethod?: string | null; confirmationDeadlineUtc?: string | null; policyVersion?: string | null; commercialModel?: string | null; paidAtUtc?: string | null }): BuyerStep {
   const st = norm(s.status ?? "");
+  // Rev.01: the buyer has already paid StockOut; a part that isn't supplied is refunded rather than released from a hold.
+  const rev01 = isRev01(s);
+  const paid = rev01 && !!s.paidAtUtc;
   const f = norm(s.fulfillmentStatus ?? "");
   // Freight is the only buyer option (owner, 22 Nov): pickup wording only when the order says so explicitly.
   const pickup = !!s.fulfillmentMethod && /PICKUP|COLLECT/.test(norm(s.fulfillmentMethod));
@@ -107,10 +111,10 @@ export function buyerStep(s: { status: string; fulfillmentStatus?: string | null
       key: "waiting",
       label: "Waiting for seller to confirm",
       tone: "warning",
-      next: `${s.confirmationDeadlineUtc ? `The seller confirms by ${formatDateTime(s.confirmationDeadlineUtc)}.` : "The seller confirms within 24 hours."} Your card is only on hold, not charged.`,
+      next: `${s.confirmationDeadlineUtc ? `The seller confirms by ${formatDateTime(s.confirmationDeadlineUtc)}.` : "The seller confirms within 24 hours."}${paid ? " Your payment is received; if the seller can't confirm, it's refunded." : rev01 ? "" : " Your card is only on hold, not charged."}`,
     };
-  if (st === "REJECTED") return { key: "rejected", label: "Rejected by seller", tone: "danger", next: "This seller couldn't supply your part of the order. StockOut is releasing that amount from your card hold; it shows here once confirmed." };
-  if (st === "EXPIRED") return { key: "expired", label: "Not confirmed in time", tone: "danger", next: "The seller didn't confirm in time. StockOut is releasing that amount from your card hold; it shows here once confirmed." };
+  if (st === "REJECTED") return { key: "rejected", label: "Rejected by seller", tone: "danger", next: rev01 ? "This seller couldn't supply your part of the order. StockOut refunds anything you paid for that part; it shows here once confirmed." : "This seller couldn't supply your part of the order. StockOut is releasing that amount from your card hold; it shows here once confirmed." };
+  if (st === "EXPIRED") return { key: "expired", label: "Not confirmed in time", tone: "danger", next: rev01 ? "The seller didn't confirm in time. StockOut refunds anything you paid for that part; it shows here once confirmed." : "The seller didn't confirm in time. StockOut is releasing that amount from your card hold; it shows here once confirmed." };
   if (st === "CANCELLED") return { key: "cancelled", label: "Cancelled", tone: "danger", next: "This part of the order was cancelled. Any change to your payment shows here once StockOut confirms it." };
   if (st === "CLAIMDISPUTED") return { key: "claim", label: "Problem reported", tone: "danger", next: "StockOut is reviewing the problem you reported." };
   if (st === "ACCEPTED") return { key: "done", label: "Completed", tone: "success", next: "You accepted the goods. This part of the order is complete." };

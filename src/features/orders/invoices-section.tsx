@@ -14,6 +14,9 @@ import { invoiceKeys, invoicesService } from "@/services/invoices.service";
  */
 
 const DOC_LABEL: Record<string, string> = {
+  PURCHASE_ORDER: "Purchase order",
+  STOCKOUT_BUYER_TAX_INVOICE: "StockOut tax invoice",
+  PAYOUT_STATEMENT: "Payout statement",
   SELLER_MATERIALS_TAX_INVOICE: "Tax invoice",
   SELLER_MATERIALS_COMMERCIAL_INVOICE: "Invoice (seller not VAT registered)",
   STOCKOUT_SERVICE_CHARGE_INVOICE: "StockOut service charge invoice",
@@ -121,12 +124,21 @@ function InvoiceList({ docs, pdf }: { docs: InvoiceSummaryDto[]; pdf: (doc: Invo
   );
 }
 
-/** Buyer order page: the seller and StockOut delivery invoices for this order. */
-export function BuyerOrderInvoices({ orderId }: { orderId: string }) {
+/**
+ * Buyer order page. Rev.00: the sellers' materials invoices and StockOut's delivery invoice. Rev.01: StockOut's purchase
+ * order (right after checkout) and StockOut's tax invoice (after the paid order is confirmed by the seller). While a
+ * document is still being prepared the list is re-read every 30 s; nothing here ever places or repeats an order.
+ */
+export function BuyerOrderInvoices({ orderId, rev01 = false }: { orderId: string; rev01?: boolean }) {
   const q = useQuery({
     queryKey: invoiceKeys.buyerOrder(orderId),
     queryFn: ({ signal }) => invoicesService.buyerOrderInvoices(orderId, signal),
     retry: (n, e) => !(isApiError(e) && e.status >= 400 && e.status < 500) && n < 1,
+    refetchInterval: (query) => {
+      const d = query.state.data;
+      const preparing = !!d && ((d.pendingObligations ?? []).some((p) => !p.issuedDocumentId) || (d.documents ?? []).some((x) => x.pdfStatus === "PENDING"));
+      return preparing ? 30_000 : false;
+    },
   });
   if (q.isLoading) return <Skeleton className="h-24 w-full rounded-2xl" />;
   const failed = q.error && !nothingYet(q.error);
@@ -137,7 +149,11 @@ export function BuyerOrderInvoices({ orderId }: { orderId: string }) {
   return (
     <section className="rounded-2xl border border-border bg-surface p-4" aria-label="Invoices">
       <h2 className="font-heading text-lg font-bold text-foreground">Invoices</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Each seller invoices its own materials; StockOut invoices the delivery.</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {rev01
+          ? "You buy from StockOut: your purchase order comes first, and StockOut's tax invoice follows once the seller confirms your paid order."
+          : "Each seller invoices its own materials; StockOut invoices the delivery."}
+      </p>
       {failed ? (
         <p className="mt-2 text-sm text-muted-foreground">
           We couldn&apos;t load your invoices.{" "}

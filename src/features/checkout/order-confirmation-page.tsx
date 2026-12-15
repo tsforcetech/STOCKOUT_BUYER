@@ -9,6 +9,7 @@ import { orderKeys, ordersService } from "@/services/orders.service";
 import type { MarketplaceOrderDto } from "@/api/types/orders";
 import { isNonCardMethod } from "@/api/types/non-card-payment";
 import { NonCardPaymentPanel } from "@/features/orders/non-card-payment";
+import { isRev01 } from "@/lib/orders/policy-version";
 
 /** The order-time delivery address (DeliveryAddressSnapshotJson); read defensively, either casing. */
 export function deliveryAddressLines(json: string | null | undefined): { name: string | null; lines: string[] } | null {
@@ -88,8 +89,17 @@ export default function OrderConfirmationPage() {
           <section aria-label="Payment" className="mt-8 flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
             <CreditCardIcon className="mt-0.5 size-5 shrink-0 text-foreground" aria-hidden />
             <div className="text-sm">
-              <p className="font-bold text-foreground">{formatMoney(o.totalPayableAmount, o.currency)} on hold on your card</p>
-              <p className="mt-0.5 text-muted-foreground">Not charged yet. You&apos;re charged only for the parts sellers confirm; anything not confirmed is released.</p>
+              {isRev01(o) ? (
+                <>
+                  <p className="font-bold text-foreground">{formatMoney(o.totalPayableAmount, o.currency)} paid by card</p>
+                  <p className="mt-0.5 text-muted-foreground">If a seller can&apos;t supply their part, that amount is refunded to your card.</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-bold text-foreground">{formatMoney(o.totalPayableAmount, o.currency)} on hold on your card</p>
+                  <p className="mt-0.5 text-muted-foreground">Not charged yet. You&apos;re charged only for the parts sellers confirm; anything not confirmed is released.</p>
+                </>
+              )}
             </div>
           </section>
           )}

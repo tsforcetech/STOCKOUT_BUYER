@@ -593,6 +593,10 @@ export interface MarketplaceSellerDto {
   bankName?: string | null;
   bankAccountNumber?: string | null;
   bankIban?: string | null;
+  /** Rev.01 (UO060): bank payouts go to this IBAN once StockOut verifies it; a changed IBAN needs verifying again. */
+  isIbanVerified?: boolean;
+  ibanVerifiedAtUtc?: string | null;
+  ibanReverificationRequired?: boolean;
   bankSwiftCode?: string | null;
   bankBeneficiaryName?: string | null;
   rejectionReason?: string | null;

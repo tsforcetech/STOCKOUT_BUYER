@@ -120,6 +120,21 @@ export interface SellerSubOrderDto {
   /** Porter booking for this shipment (booking/tracking handoffs, 1 Dec). Buyer view on the buyer API, seller view on the seller API. */
   buyerDeliveryBooking?: BuyerShipmentBookingDto | null;
   sellerDeliveryBooking?: SellerShipmentBookingDto | null;
+  /** Rev.01 (BD060). STK-POL-BSP-001_R00 (StockOut as agent) or STK-POL-BSP-001_R01 (StockOut buys and resells). */
+  policyVersion?: string | null;
+  /** DISCLOSED_AGENT | PURCHASE_AND_RESALE */
+  commercialModel?: string | null;
+  paidAtUtc?: IsoDateTime | null;
+  buyerMaterialVatAmount?: number | null;
+  /** Seller view (Rev.01): the seller's invoice to StockOut, StockOut's service charge and the bank payout. */
+  sellerMaterialVatAmount?: number | null;
+  serviceChargeAmount?: number | null;
+  serviceChargeVatAmount?: number | null;
+  sellerInvoiceAmount?: number | null;
+  expectedSellerPayoutAmount?: number | null;
+  payoutDueDateUtc?: IsoDateTime | null;
+  bankPayoutReference?: string | null;
+  bankPayoutConfirmedAtUtc?: IsoDateTime | null;
 }
 
 /**
@@ -180,6 +195,11 @@ export interface MarketplaceOrderDto {
   statusHistory: OrderStatusHistoryDto[];
   /** OJ-02/OJ-04: present after a seller rejection or a buyer cancellation changed what is owed. */
   reconciliationSummary?: OrderReconciliationSummaryDto | null;
+  /** Rev.01 (BD060): persisted per order; never inferred from the date. */
+  policyVersion?: string | null;
+  commercialModel?: string | null;
+  paidAtUtc?: IsoDateTime | null;
+  paymentMethod?: string | null;
 }
 
 /** C#: Contracts.Orders.OrderStatusHistoryDto */

@@ -309,7 +309,7 @@ function CardPaymentStep({
       <CreditCardIcon className="size-5 shrink-0 text-foreground" aria-hidden />
       <div>
         <p className="font-bold text-foreground">Card payment</p>
-        <p className="text-muted-foreground">Your card is authorised for the total, not charged. The amount is only taken after sellers confirm your order.</p>
+        <p className="text-muted-foreground">Pay the order total securely by card. If a seller can&apos;t supply their part, you get that amount back.</p>
       </div>
     </div>
   );
@@ -385,6 +385,8 @@ function CardPaymentStep({
     );
 
   const authorised = isProviderAuthorized(s);
+  // Rev.01: the card is charged straight away (automatic capture); older checkouts only hold it until sellers confirm.
+  const paidNow = (s.captureMethod ?? "").toLowerCase() === "automatic";
   const polling = pollFrom !== null && !authorised && !ENDED.has(s.internalStatus) && shouldKeepPolling(s, pollFrom);
   const needsCard = NEEDS_CARD.has(s.internalStatus);
   // Card entry always stays available while Stripe needs it (also after a decline); otherwise an unsettled state that
@@ -400,7 +402,7 @@ function CardPaymentStep({
   // The server refuses a buyer cancel once the card is authorised and the stock is held (PAYMENT_PREAUTH_ALREADY_
   // AUTHORIZED_PROTECTED): only StockOut can release it, so never offer a Cancel that can't work.
   const heldProtected = s.internalStatus === "AUTHORIZED" && s.reservationStatus === "HELD_POST_AUTH" && !holdFailed;
-  const canCancel = !orphan && (!s.orderPlaced && !ordered && s.checkoutStage !== "CHECKOUT_RECONCILIATION_REQUIRED" && (NEEDS_CARD.has(s.internalStatus) || s.internalStatus === "AUTHORIZED") && !heldProtected) || holdFailed;
+  const canCancel = !(paidNow && s.internalStatus === "AUTHORIZED") && !orphan && (!s.orderPlaced && !ordered && s.checkoutStage !== "CHECKOUT_RECONCILIATION_REQUIRED" && (NEEDS_CARD.has(s.internalStatus) || s.internalStatus === "AUTHORIZED") && !heldProtected) || holdFailed;
   // A hold from an earlier version of the cart (resumed after PAYMENT_PREAUTH_ACTIVE_ATTEMPT_CONFLICT): different cart
   // version or amount. It can't pay for this cart, so no Place order for it.
   const staleHold = authorised && !ordered && ((!!s.cartVersion && s.cartVersion !== cartVersion) || (total !== null && Math.abs(s.authorizedAmount - total) > 0.005));
@@ -437,9 +439,15 @@ function CardPaymentStep({
                 <CheckCircleIcon className="size-5" weight="fill" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-foreground">Card authorised</p>
+                <p className="font-bold text-foreground">{paidNow ? "Payment received" : "Card authorised"}</p>
                 <p className="text-muted-foreground">
-                  {formatMoney(s.authorizedAmount, s.currency)} on hold, not charged{s.authorizationExpiresAtUtc && ` · hold ends ${formatDateTime(s.authorizationExpiresAtUtc)}`}
+                  {paidNow ? (
+                    <>{formatMoney(s.authorizedAmount, s.currency)} paid by card. Place the order to finish.</>
+                  ) : (
+                    <>
+                      {formatMoney(s.authorizedAmount, s.currency)} on hold, not charged{s.authorizationExpiresAtUtc && ` · hold ends ${formatDateTime(s.authorizationExpiresAtUtc)}`}
+                    </>
+                  )}
                 </p>
               </div>
               {canCancel && (
@@ -454,11 +462,17 @@ function CardPaymentStep({
       ) : authorised ? (
         <div role="status" className="rounded-lg bg-success-soft p-3 text-sm text-success-soft-foreground">
           <p className="flex items-center gap-2 font-medium">
-            <CheckCircleIcon className="size-4" weight="fill" aria-hidden /> Payment authorised
+            <CheckCircleIcon className="size-4" weight="fill" aria-hidden /> {paidNow ? "Payment received" : "Payment authorised"}
           </p>
           <p className="mt-1">
-            {formatMoney(s.authorizedAmount, s.currency)} is held on your card, not charged. Your order isn't placed yet.
-            {s.authorizationExpiresAtUtc && ` The hold lasts until ${formatDateTime(s.authorizationExpiresAtUtc)}.`}
+            {paidNow ? (
+              `${formatMoney(s.authorizedAmount, s.currency)} was paid by card. Your order isn't placed yet.`
+            ) : (
+              <>
+                {formatMoney(s.authorizedAmount, s.currency)} is held on your card, not charged. Your order isn&apos;t placed yet.
+                {s.authorizationExpiresAtUtc && ` The hold lasts until ${formatDateTime(s.authorizationExpiresAtUtc)}.`}
+              </>
+            )}
           </p>
         </div>
       ) : holdFailed ? (

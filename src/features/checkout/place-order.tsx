@@ -132,7 +132,11 @@ export function PlaceOrder({
       </Button>
       <p className="flex items-start justify-center gap-1.5 text-center text-xs leading-5 text-muted-foreground">
         <TruckIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        <span>Freight to your selected address. Sellers confirm within 24 hours; your card is charged only after they confirm.</span>
+        <span>
+          {(s.captureMethod ?? "").toLowerCase() === "automatic"
+            ? "Freight to your selected address. Sellers confirm next; if one can't supply, that part is refunded to your card."
+            : "Freight to your selected address. Sellers confirm within 24 hours; your card is charged only after they confirm."}
+        </span>
       </p>
     </section>
   );
@@ -147,14 +151,16 @@ function Pending({ children }: { children: React.ReactNode }) {
   );
 }
 
-function OrderPlaced({ orderId, orderNumber, total, subOrders }: { orderId: string; orderNumber: string | null; total: string; subOrders: PlaceBuyerOrderResponse["sellerSubOrders"] }) {
+function OrderPlaced({ orderId, orderNumber, total, subOrders, paidNow = false }: { orderId: string; orderNumber: string | null; total: string; subOrders: PlaceBuyerOrderResponse["sellerSubOrders"]; paidNow?: boolean }) {
   return (
     <section role="status" aria-label="Order placed" className="rounded-xl bg-success-soft p-4 text-sm text-success-soft-foreground">
       <p className="flex items-center gap-2 text-base font-bold">
         <CheckCircleIcon className="size-5" weight="fill" aria-hidden /> Order placed{orderNumber ? ` · ${orderNumber}` : ""}
       </p>
       <p className="mt-1">
-        {total} is held on your card. Each seller now confirms their part; you're charged only after they confirm.
+        {paidNow
+          ? `${total} paid. Each seller now confirms their part; if one can't, that part is refunded to your card.`
+          : `${total} is held on your card. Each seller now confirms their part; you're charged only after they confirm.`}
       </p>
       {subOrders.length > 0 && (
         <ul className="mt-3 space-y-1.5" aria-label="Seller orders">

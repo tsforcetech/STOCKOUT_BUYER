@@ -10,6 +10,7 @@ import { useSellerMode } from "@/lib/seller/seller-context";
 import { formatDateTime } from "@/lib/utils/format";
 import { isApiError } from "@/lib/api/errors";
 import type { SellerStripeStatusResponse } from "@/api/types/stripe";
+import { useSellerAccount } from "@/features/seller/lib/queries";
 import { STRIPE_DENIED, isPayoutReady, payoutUi, requirementLabel, stripeMessage, useStartOnboarding, useStripeStatus, useStripeSync } from "./payout-shared";
 
 /**
@@ -33,9 +34,12 @@ export default function PayoutSettingsPage() {
       <PageHeader
         eyebrow="Seller portal"
         title="Payout account"
-        description="Connect the bank account StockOut will pay your sales into. Setup happens securely on Stripe, our payments partner."
+        description="StockOut pays your sales by bank transfer to your verified UAE IBAN."
       />
       <div className="space-y-4">
+        {sellerId && <BankPayoutCard sellerId={sellerId} />}
+        <h2 className="pt-2 font-heading text-base font-bold text-foreground">Stripe account (older orders only)</h2>
+        <p className="-mt-3 text-sm text-muted-foreground">Only needed for orders placed before StockOut started buying from sellers directly. New orders are paid to your IBAN.</p>
         {q.isLoading ? (
           <SectionCard>
             <Skeleton className="h-6 w-1/3" />
@@ -205,6 +209,74 @@ function Requirements({ s, onResume, busy }: { s: SellerStripeStatusResponse; on
           <ArrowSquareOutIcon /> Resume onboarding
         </Button>
       )}
+    </SectionCard>
+  );
+}
+
+const maskIban = (iban: string) => {
+  const t = iban.replace(/\s+/g, "");
+  return t.length <= 8 ? t : `${t.slice(0, 4)} •••• •••• ${t.slice(-4)}`;
+};
+
+/** Rev.01 bank payouts: the IBAN on the business profile and whether StockOut has verified it (UO060). */
+function BankPayoutCard({ sellerId }: { sellerId: string }) {
+  const q = useSellerAccount(sellerId);
+  const a = q.data;
+  if (q.isLoading) return <Skeleton className="h-28 w-full rounded-2xl" />;
+  if (!a) return null;
+  const verified = !!a.isIbanVerified && !a.ibanReverificationRequired;
+  const status = !a.bankIban
+    ? { tone: "warning" as const, text: "No IBAN yet" }
+    : verified
+      ? { tone: "success" as const, text: "Verified" }
+      : a.ibanReverificationRequired
+        ? { tone: "warning" as const, text: "Changed, being verified again" }
+        : { tone: "warning" as const, text: "Being verified" };
+  return (
+    <SectionCard>
+      <div className="flex flex-wrap items-start gap-4" data-testid="bank-payout">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-cream">
+          <BankIcon className="size-6 text-foreground" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-heading text-lg font-bold text-foreground">Bank payouts</h2>
+            <Badge tone={status.tone}>{status.text}</Badge>
+          </div>
+          {a.bankIban ? (
+            <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">IBAN</dt>
+                <dd className="font-mono text-foreground">{maskIban(a.bankIban)}</dd>
+              </div>
+              {a.bankName && (
+                <div>
+                  <dt className="text-muted-foreground">Bank</dt>
+                  <dd className="text-foreground">{a.bankName}</dd>
+                </div>
+              )}
+              {a.bankBeneficiaryName && (
+                <div>
+                  <dt className="text-muted-foreground">Account name</dt>
+                  <dd className="text-foreground">{a.bankBeneficiaryName}</dd>
+                </div>
+              )}
+              {verified && a.ibanVerifiedAtUtc && (
+                <div>
+                  <dt className="text-muted-foreground">Verified</dt>
+                  <dd className="text-foreground">{formatDateTime(a.ibanVerifiedAtUtc)}</dd>
+                </div>
+              )}
+            </dl>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">Add your UAE IBAN on your business profile so StockOut can pay you.</p>
+          )}
+          {!verified && <p className="mt-2 text-sm text-muted-foreground">Payouts wait until StockOut has verified your IBAN. Changing it later starts a new check.</p>}
+          <Button asChild size="sm" variant="secondary" className="mt-3">
+            <Link to="/seller/business">{a.bankIban ? "Change bank details" : "Add IBAN"}</Link>
+          </Button>
+        </div>
+      </div>
     </SectionCard>
   );
 }

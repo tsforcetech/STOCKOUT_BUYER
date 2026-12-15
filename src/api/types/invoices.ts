@@ -13,7 +13,11 @@ export type InvoiceDocumentType =
   | "STOCKOUT_DELIVERY_TAX_INVOICE"
   | "MATERIALS_CREDIT_NOTE"
   | "SERVICE_CHARGE_CREDIT_NOTE"
-  | "DELIVERY_CREDIT_NOTE";
+  | "DELIVERY_CREDIT_NOTE"
+  /** Rev.01: buyer purchase order (before payment clears) and StockOut's tax invoice to the buyer; seller payout statement. */
+  | "PURCHASE_ORDER"
+  | "STOCKOUT_BUYER_TAX_INVOICE"
+  | "PAYOUT_STATEMENT";
 
 /** C# InvoiceSummaryDto. */
 export interface InvoiceSummaryDto {

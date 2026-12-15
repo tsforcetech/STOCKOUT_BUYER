@@ -47,7 +47,7 @@ import { BUYER_DELIVERY_MODE } from "@/lib/orders/order-placement";
 
 export const PLACE_ORDER_NOTE = "Payment and placing orders aren't open yet; they open at launch. Nothing is charged and no order is created.";
 /** With payment authorisation on (sandbox): authorising holds the amount; placing the order is still closed (503 ORDER_PLACEMENT_DISABLED). */
-export const PLACE_ORDER_NOTE_ORDERING = "Authorise your card in Payment, then place the order there. Freight delivery to your site; you're charged only after sellers confirm.";
+export const PLACE_ORDER_NOTE_ORDERING = "Pay in Payment, then place the order there. Freight delivery to your site; if a seller can't supply their part, you get that amount back.";
 export const PLACE_ORDER_NOTE_PREAUTH = "Placing orders isn't open yet. An authorised payment is only a hold on your card: nothing is charged and no order is created.";
 
 const sectionCls = "rounded-2xl border border-border bg-surface p-5 sm:p-6";
@@ -489,7 +489,7 @@ export function OrderSummary({
           <p className="flex items-center gap-2 font-medium">
             <CheckCircleIcon className="size-4 shrink-0" weight="fill" aria-hidden /> Order placed{placed.orderNumber ? ` · ${placed.orderNumber}` : ""}
           </p>
-          <p className="mt-1 text-xs leading-5">Sellers now confirm their part. You're charged only after they confirm.</p>
+          <p className="mt-1 text-xs leading-5">Sellers now confirm their part. If one can&apos;t, you get that amount back.</p>
           <Button asChild size="sm" className="mt-3 rounded-full">
             <Link to={`/account/orders/${placed.orderId}`}>View order</Link>
           </Button>
@@ -538,7 +538,7 @@ export function OrderSummary({
                   <a href="#co-payment" className="font-medium underline underline-offset-2">
                     authorise your card
                   </a>
-                  . You're charged only after sellers confirm.
+                  . If a seller can&apos;t supply their part, you get that amount back.
                 </span>
               </p>
             )

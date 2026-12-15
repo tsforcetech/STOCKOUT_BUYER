@@ -7,7 +7,7 @@ import { sellerListingsService } from "@/services/seller-listings.service";
 import type { SellerContextResponse } from "@/api/types/user-organization";
 import { correctionKeys } from "../lib/corrections";
 import { canManageListings } from "./listing-access-notice";
-import { isPayoutReady, useStripeStatus } from "../payouts/payout-shared";
+import { useSellerAccount } from "../lib/queries";
 
 interface Step {
   key: string;
@@ -24,7 +24,11 @@ interface Step {
  */
 export function NextSteps({ seller, listingCount, listingCountLoading }: { seller: SellerContextResponse; listingCount: number | undefined; listingCountLoading: boolean }) {
   const canList = canManageListings(seller);
-  const stripe = useStripeStatus(seller.isOwner ? seller.sellerId : undefined);
+  // Rev.01: payouts are bank transfers to the seller's verified IBAN (Stripe Connect is no longer needed for new orders).
+  const account = useSellerAccount(seller.sellerId);
+  const a = account.data;
+  const hasIban = !!a?.bankIban;
+  const ibanOk = !!a?.isIbanVerified && !a?.ibanReverificationRequired;
   const corrections = useQuery({
     queryKey: correctionKeys.pending(seller.sellerId),
     queryFn: ({ signal }) => sellerListingsService.corrections(seller.sellerId, { status: "AWAITING_SELLER_DECISION", page: 1, pageSize: 100 }, signal),
@@ -47,11 +51,17 @@ export function NextSteps({ seller, listingCount, listingCountLoading }: { selle
       ? [
           {
             key: "payouts",
-            title: "Connect your payout account",
-            hint: isPayoutReady(stripe.data) ? "Connected — ready for payouts at launch." : "Add the bank account your sales are paid into (via Stripe).",
-            done: isPayoutReady(stripe.data),
+            title: "Add your bank account for payouts",
+            hint: ibanOk
+              ? "IBAN verified. StockOut pays your sales into this account."
+              : a?.ibanReverificationRequired
+                ? "Your IBAN changed. StockOut is verifying it again before the next payout."
+                : hasIban
+                  ? "IBAN added. StockOut is verifying it; payouts start once it's verified."
+                  : "Add the UAE IBAN your sales are paid into.",
+            done: ibanOk,
             to: "/seller/payout-settings",
-            cta: stripe.data?.onboardingStatus === "NOT_STARTED" || !stripe.data ? "Set up payouts" : "Finish setup",
+            cta: hasIban ? "View payout account" : "Add IBAN",
           },
         ]
       : []),
@@ -72,7 +82,7 @@ export function NextSteps({ seller, listingCount, listingCountLoading }: { selle
       cta: "Review proposals",
     },
   ];
-  const loading = listingCountLoading || (seller.isOwner && stripe.isLoading) || (canList && corrections.isLoading);
+  const loading = listingCountLoading || (seller.isOwner && account.isLoading) || (canList && corrections.isLoading);
   const left = steps.filter((s) => !s.done).length;
   // Once everything is done the checklist goes away and the home page leads with orders. It comes back by itself if a
   // step reopens (e.g. a new inspector proposal or a payout account that needs attention).

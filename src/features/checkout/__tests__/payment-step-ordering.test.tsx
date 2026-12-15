@@ -45,6 +45,17 @@ describe("payment step with ordering on", () => {
     expect(screen.getAllByRole("button", { name: /Place order/ })).toHaveLength(1);
   });
 
+  it("Rev.01 automatic capture: says paid (not on hold), never offers Cancel, and the placed order says refunded if a seller can't supply", async () => {
+    sessionStorage.setItem(`stockout.market.preauth.${CART}`, JSON.stringify({ cartId: CART, cartVersion: RV, idempotencyKey: "k", checkoutCorrelationId: "corr", expectedTotalAmount: 1050, attemptId: ATTEMPT }));
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/checkout/payment-authorizations/${ATTEMPT}`, respond: () => ({ body: { ...authorised, captureMethod: "automatic", providerStatus: "succeeded", reservationStatus: "HELD" } }) }]);
+    renderWithApp([{ path: "/checkout", element: <PaymentStep cart={{ cartId: CART, buyerOrganizationId: null }} cartVersion={RV} readiness={readiness} publishableKey="pk_test_1" deliveryAddressId="ad000000-0000-4000-8000-000000000001" onCartStale={() => {}} onReadinessStale={() => {}} /> }], "/checkout");
+    expect(await screen.findByText("Payment received")).toBeInTheDocument();
+    expect(screen.getByText(/AED\s1,050\.00 paid by card/)).toBeInTheDocument();
+    expect(screen.queryByText(/on hold/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Cancel/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/that part is refunded to your card/)).toBeInTheDocument();
+  });
+
   it("tells the page once the order exists (so the summary stops offering to order)", async () => {
     sessionStorage.setItem(`stockout.market.preauth.${CART}`, JSON.stringify({ cartId: CART, cartVersion: RV, idempotencyKey: "k", checkoutCorrelationId: "corr", expectedTotalAmount: 1050, attemptId: ATTEMPT }));
     const ORDER = "0d000000-0000-4000-8000-000000000001";
