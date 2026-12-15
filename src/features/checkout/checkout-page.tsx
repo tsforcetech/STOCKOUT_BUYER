@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BankIcon,
   ArrowLeftIcon,
   ArrowsClockwiseIcon,
   CheckCircleIcon,
@@ -397,6 +398,7 @@ export function OrderSummary({
   placed = null,
   authorised = false,
   pending = null,
+  payMethod = null,
 }: {
   readiness: CheckoutValidationResult | undefined;
   loading: boolean;
@@ -408,6 +410,8 @@ export function OrderSummary({
   authorised?: boolean;
   /** What the buyer still has to choose under Delivery before paying (the Payment button stays off until then). */
   pending?: "address" | "vehicle" | null;
+  /** Payment method picked in the Payment step; bank transfer and cheque have no card to authorise. */
+  payMethod?: string | null;
 }) {
   const r = readiness;
   const blockers = r?.blockers ?? [];
@@ -504,6 +508,17 @@ export function OrderSummary({
                   . Delivery is priced from it, then you can pay.
                 </span>
               </p>
+            ) : payMethod === "BANK_TRANSFER" || payMethod === "CHEQUE" ? (
+              <p className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs leading-5 text-body">
+                <BankIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span data-testid="summary-next-noncard">
+                  Next:{" "}
+                  <a href="#co-payment" className="font-medium underline underline-offset-2">
+                    place your order
+                  </a>
+                  . We&apos;ll then show the {payMethod === "CHEQUE" ? "cheque" : "bank transfer"} details and your payment reference.
+                </span>
+              </p>
             ) : authorised ? (
               <p className="flex items-start gap-2 rounded-lg bg-success-soft p-3 text-xs leading-5 text-success-soft-foreground">
                 <CheckCircleIcon className="mt-0.5 size-4 shrink-0" weight="fill" aria-hidden />
@@ -592,6 +607,8 @@ export default function CheckoutPage() {
   const [deliveryAddressId, setDeliveryAddressId] = React.useState<string | null>(null);
   const [placedOrder, setPlacedOrder] = React.useState<{ orderId: string; orderNumber: string | null } | null>(null);
   const [cardAuthorised, setCardAuthorised] = React.useState(false);
+  // Payment method picked in the Payment step (null = card, the default); the summary words the next step for it.
+  const [payMethod, setPayMethod] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (q.data && !reviewed) setReviewed({ rowVersion: q.data.rowVersion, cart: q.data });
   }, [q.data, reviewed]);
@@ -697,12 +714,13 @@ export default function CheckoutPage() {
               // The order exists: move to its confirmation page and drop the used checkout from history.
               onOrderPlaced: (o) => (setPlacedOrder(o), navigate(`/checkout/complete/${o.orderId}`, { replace: true })),
               onAuthorisedChange: setCardAuthorised,
+              onMethodChange: setPayMethod,
               onCartStale: () => setPaymentStale(true),
               onReadinessStale: () => void readiness.refetch(),
             }}
           />
         </div>
-        <OrderSummary readiness={readiness.data} loading={readiness.isLoading} error={readiness.error} onRetry={() => void readiness.refetch()} placed={placedOrder} authorised={cardAuthorised} pending={pendingDelivery} />
+        <OrderSummary readiness={readiness.data} loading={readiness.isLoading} error={readiness.error} onRetry={() => void readiness.refetch()} placed={placedOrder} authorised={cardAuthorised} pending={pendingDelivery} payMethod={payMethod} />
       </div>
     </div>
   );

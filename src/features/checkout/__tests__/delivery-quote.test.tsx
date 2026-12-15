@@ -79,4 +79,13 @@ describe("order summary next step follows what is still missing", () => {
     expect(screen.getByText("Choose a vehicle")).toBeInTheDocument();
     expect(screen.queryByText(/authorise your card/)).toBeNull();
   });
+  it("bank transfer or cheque picked: no card step, says to place the order", () => {
+    const r = { ...base, estimatedPayableTotal: 210 };
+    const { unmount } = renderWithApp([{ path: "/", element: <OrderSummary readiness={r} loading={false} error={null} onRetry={() => {}} payMethod="BANK_TRANSFER" /> }], "/");
+    expect(screen.getByTestId("summary-next-noncard")).toHaveTextContent(/place your order.*bank transfer details/);
+    expect(screen.queryByText(/authorise your card/)).toBeNull();
+    unmount();
+    renderWithApp([{ path: "/", element: <OrderSummary readiness={r} loading={false} error={null} onRetry={() => {}} payMethod="CHEQUE" /> }], "/");
+    expect(screen.getByTestId("summary-next-noncard")).toHaveTextContent(/cheque details/);
+  });
 });

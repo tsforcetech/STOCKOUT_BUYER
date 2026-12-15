@@ -172,8 +172,16 @@ export function NonCardCheckout({
           )}
         </p>
       )}
-      <Button className="w-full rounded-full" size="lg" loading={place.isPending} disabled={!ready} onClick={() => place.mutate()}>
-        {place.error ? <ArrowsClockwiseIcon /> : <LockSimpleIcon />} {place.error ? "Try again" : `Place order — pay by ${label}${total !== null ? ` · ${formatMoney(total, readiness?.currency)}` : ""}`}
+      <Button className="h-auto min-h-12 w-full whitespace-normal rounded-full px-5 py-3 text-center leading-5" size="lg" loading={place.isPending} disabled={!ready} onClick={() => place.mutate()}>
+        {place.error ? <ArrowsClockwiseIcon /> : <LockSimpleIcon />}
+        {place.error ? (
+          "Try again"
+        ) : (
+          <span className="min-w-0">
+            Place order{total !== null && <span className="whitespace-nowrap"> · {formatMoney(total, readiness?.currency)}</span>}{" "}
+            <span className="block text-xs font-normal opacity-80">Pay by {label}</span>
+          </span>
+        )}
       </Button>
       {!deliveryAddressId ? (
         <p className="text-xs text-muted-foreground">Choose a delivery address under Delivery first.</p>

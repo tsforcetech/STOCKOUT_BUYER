@@ -54,7 +54,7 @@ describe("bank transfer & cheque checkout (PAYMENT-METHODS-01)", () => {
     const choice = await screen.findByRole("radio", { name: /Bank Transfer \(AED\)/ });
     expect(screen.getByText(/3 business days/)).toBeInTheDocument();
     await userEvent.click(choice);
-    await userEvent.click(screen.getByRole("button", { name: /Place order — pay by bank transfer/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Place order.*Pay by bank transfer/ }));
     expect(await screen.findByText("AE07 0331 2345 6789 0123 456")).toBeInTheDocument();
     expect(screen.getByText("BT-77-XYZ")).toBeInTheDocument();
     expect(screen.getByText("Transfers only from a UAE bank.")).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("bank transfer & cheque checkout (PAYMENT-METHODS-01)", () => {
       { method: "POST", path: "/api/v1/buyer/checkout/orders", respond: () => (++n === 1 ? { status: 409, body: { status: 409, code: "BANK_RECEIVING_ACCOUNT_NOT_CONFIGURED" } } : { status: 409, body: { status: 409, code: "CORPORATE_ACCOUNT_REQUIRED_FOR_CHEQUE" } }) },
     ]);
     render();
-    await userEvent.click(await screen.findByRole("button", { name: /Place order — pay by bank transfer/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Place order.*Pay by bank transfer/ }));
     expect(await screen.findByText(/Bank transfer isn't set up yet/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
     expect(await screen.findByText(/only for business accounts/)).toBeInTheDocument();

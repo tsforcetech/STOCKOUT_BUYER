@@ -26,7 +26,7 @@ import {
 } from "@/lib/orders/payment-preauth";
 import type { BuyerCartResponse } from "@/api/types/buyer-commerce";
 import type { CheckoutValidationResult } from "@/api/types/orders";
-import type { PaymentAuthorizationStatusResponse } from "@/api/types/payment-preauth";
+import type { CheckoutPaymentMethodDto, PaymentAuthorizationStatusResponse } from "@/api/types/payment-preauth";
 import { ORDER_API } from "@/lib/orders/order-api";
 import { BUYER_DELIVERY_MODE, hasPlacedOrder } from "@/lib/orders/order-placement";
 import { PlaceOrder } from "./place-order";
@@ -70,6 +70,8 @@ type PaymentStepProps = {
   onOrderPlaced?: (order: { orderId: string; orderNumber: string | null }) => void;
   /** The card is (or stops being) authorised and waiting for the order; the summary shows the next step. */
   onAuthorisedChange?: (authorised: boolean) => void;
+  /** The payment method the buyer has picked (null until one is picked); the summary words the next step for it. */
+  onMethodChange?: (methodCode: string | null) => void;
   /** The cart changed elsewhere: reload it and readiness. */
   onCartStale: () => void;
   /** The total changed: re-check readiness. */
@@ -92,10 +94,24 @@ export function PaymentStep(props: PaymentStepProps) {
   const card = methods.data?.methods?.find((m) => isCardMethod(m.paymentMethodCode));
   const cardStarted = !!preAuthStore.get(props.cart.cartId)?.attemptId;
   const [choice, setChoice] = React.useState<string | null>(null);
-  if (!nonCard.length || cardStarted) return <CardPaymentStep {...props} />;
+  const cardOnly = !nonCard.length || cardStarted;
+  const { onMethodChange } = props;
+  React.useEffect(() => {
+    if (cardOnly) onMethodChange?.(null);
+  }, [cardOnly, onMethodChange]);
+  if (cardOnly) return <CardPaymentStep {...props} />;
 
   const options = [...(card?.isAvailable ? [card] : []), ...nonCard];
   const selected = options.find((m) => m.paymentMethodCode === choice) ?? (options.length === 1 ? options[0] : null);
+  return <MethodChooser options={options} selected={selected} setChoice={setChoice} props={props} />;
+}
+
+function MethodChooser({ options, selected, setChoice, props }: { options: CheckoutPaymentMethodDto[]; selected: CheckoutPaymentMethodDto | null; setChoice: (code: string) => void; props: PaymentStepProps }) {
+  const selectedCode = selected?.paymentMethodCode ?? null;
+  const { onMethodChange } = props;
+  React.useEffect(() => {
+    onMethodChange?.(selectedCode);
+  }, [selectedCode, onMethodChange]);
   return (
     <div className="space-y-4">
       <fieldset className="space-y-2">
