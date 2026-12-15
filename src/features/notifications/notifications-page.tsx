@@ -1,6 +1,6 @@
 import * as React from "react";
 import { PushOptIn } from "./push-opt-in";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellIcon, BuildingsIcon, CheckIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/common/page-header";
@@ -20,6 +20,8 @@ const PAGE_SIZE = 20;
 
 /** /account/notifications: the signed-in user's in-app notifications (BIV-NOTIF-02). */
 export default function NotificationsPage() {
+  /** Opened from the seller portal (/seller/notifications): portal header, no My-account tabs. */
+  const inSeller = useLocation().pathname.startsWith("/seller");
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [unreadOnly, setUnreadOnly] = React.useState(false);
@@ -84,9 +86,13 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="My account" title="Notifications" description="Updates about your orders, saved searches, verification and account." />
+      {inSeller ? (
+        <PageHeader eyebrow="Seller portal" title="Notifications" description="Updates about your orders, listings, payouts and business verification." />
+      ) : (
+        <PageHeader eyebrow="My account" title="Notifications" description="Updates about your orders, saved searches, verification and account." />
+      )}
       <PushOptIn />
-      <AccountTabs />
+      {!inSeller && <AccountTabs />}
       <SectionCard>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div role="tablist" aria-label="Show" className="inline-flex rounded-full bg-surface-muted p-1">

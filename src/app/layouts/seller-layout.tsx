@@ -24,6 +24,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { Logo } from "@/components/common/logo";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { ErrorBoundary } from "@/components/feedback/error-boundary";
 import { PageSkeleton } from "@/components/feedback/states";
 import { humanize, initials } from "@/lib/utils/format";
@@ -428,6 +429,7 @@ export function SellerLayout() {
           </span>
         </Link>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <NotificationBell to="/seller/notifications" />
           <Link
             to="/"
             title="Go to the StockOut marketplace"

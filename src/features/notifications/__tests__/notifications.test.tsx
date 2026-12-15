@@ -92,6 +92,26 @@ describe("notification center", () => {
   });
 });
 
+describe("seller portal notifications", () => {
+  it("opens the inbox inside the portal: portal heading, no My-account tabs", async () => {
+    signIn();
+    mockFetch([
+      ...sessionRoutes([]),
+      { method: "GET", path: "/api/v1/notifications/unread-count", respond: () => env({ unreadCount: 3 }) },
+      { method: "GET", path: "/api/v1/notifications", respond: () => env({ items: [n("a")], page: 1, pageSize: 20, totalCount: 1, unreadCount: 3 }) },
+    ]);
+    renderWithApp(
+      [{ element: <RequireAuth />, children: [{ path: "/seller/notifications", element: <><NotificationBell to="/seller/notifications" /><NotificationsPage /></> }] }, { path: "/login", element: <div>login</div> }],
+      "/seller/notifications",
+    );
+    expect(await screen.findByText("Note a")).toBeInTheDocument();
+    expect(screen.getByText("Seller portal")).toBeInTheDocument();
+    expect(screen.queryByText("My account")).not.toBeInTheDocument();
+    const bell = await screen.findByRole("link", { name: "Notifications, 3 unread" });
+    expect(bell).toHaveAttribute("href", "/seller/notifications");
+  });
+});
+
 describe("notification helpers", () => {
   it.each([
     ["/account/orders/1", "/account/orders/1"],

@@ -8,8 +8,9 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { badgeText } from "./notification-target";
 import { useUnreadNotifications } from "./use-notifications";
 
-/** Header bell for signed-in users: opens the inbox; the badge shows unread count (hidden at 0, capped at 99+). */
-export function NotificationBell() {
+/** Header bell for signed-in users: opens the inbox; the badge shows unread count (hidden at 0, capped at 99+).
+ * `to`: the inbox to open (the seller portal has its own, inside the portal). */
+export function NotificationBell({ to = "/account/notifications" }: { to?: string } = {}) {
   const { status } = useAuth();
   const unread = useUnreadNotifications();
   const qc = useQueryClient();
@@ -25,7 +26,7 @@ export function NotificationBell() {
   const text = badgeText(unread.data?.unreadCount);
   return (
     <Link
-      to="/account/notifications"
+      to={to}
       aria-label={text ? `Notifications, ${text} unread` : "Notifications"}
       className="relative flex size-10 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-foreground transition-colors hover:border-foreground"
     >

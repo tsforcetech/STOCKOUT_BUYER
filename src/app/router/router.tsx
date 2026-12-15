@@ -93,6 +93,7 @@ export const routes: RouteObject[] = [
                     : []),
                   { path: "orders/:subOrderId", lazy: page(() => import("@/features/orders/seller-order-detail-page")) },
                   { path: "business", lazy: page(() => import("@/features/seller/business-page")) },
+                  { path: "notifications", lazy: page(() => import("@/features/notifications/notifications-page")) },
                   { path: "payout-settings", lazy: page(() => import("@/features/seller/payouts/payout-settings-page")) },
                   { path: "stripe/return", lazy: async () => ({ Component: (await import("@/features/seller/payouts/stripe-return-pages")).StripeReturnPage }) },
                   { path: "stripe/refresh", lazy: async () => ({ Component: (await import("@/features/seller/payouts/stripe-return-pages")).StripeRefreshPage }) },
