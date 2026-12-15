@@ -37,6 +37,15 @@ describe("listing card: add to cart", () => {
     expect(await screen.findByRole("button", { name: "Add UPVC Tee 6in to cart" })).toBeInTheDocument();
   });
 
+  it("shows the brand on every card, 'Not specified' when the listing has none", () => {
+    mockFetch([]);
+    const { unmount } = at(<ListingCard item={item({ brandId: "b-1", brandName: "Hepworth" })} />);
+    expect(screen.getByTestId("listing-card-brand")).toHaveTextContent("Brand: Hepworth");
+    unmount();
+    at(<ListingCard item={item()} />);
+    expect(screen.getByTestId("listing-card-brand")).toHaveTextContent("Brand: Not specified");
+  });
+
   it("no button when it can't be bought", () => {
     mockFetch([]);
     at(<ListingCard item={item({ isAvailable: false })} />);

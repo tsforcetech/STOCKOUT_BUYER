@@ -66,12 +66,11 @@ export function ListingCard({ item }: { item: ListingSearchCard }) {
               </>
             )}
           </p>
-          {item.brandName && (
-            <p className="truncate text-xs font-semibold text-foreground" data-testid="listing-card-brand">
-              <span className="font-normal text-muted-foreground">Brand: </span>
-              {item.brandName}
-            </p>
-          )}
+          {/* Brand on every card; listings without one say so, so cards line up and buyers aren't left guessing. */}
+          <p className="truncate text-xs font-semibold text-foreground" data-testid="listing-card-brand">
+            <span className="font-normal text-muted-foreground">Brand: </span>
+            {item.brandName?.trim() || <span className="font-normal text-muted-foreground">Not specified</span>}
+          </p>
           <h3 className="line-clamp-2 font-heading text-base font-bold leading-5 text-foreground group-hover:underline">
             {item.title}
           </h3>
