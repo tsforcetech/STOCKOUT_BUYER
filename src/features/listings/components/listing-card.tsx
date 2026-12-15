@@ -12,6 +12,27 @@ import { attributeDisplayValue } from "../lib/attribute-value";
 import { listingPath, listingPlace } from "@/lib/seo/site";
 import { QuickAddToCart, cartListingFromCard } from "@/features/cart/add-to-cart";
 
+/**
+ * The brand line, the same on every listing card, list row and the product page.
+ * No brand: the line stays (blank) on cards and rows so they line up; `hideWhenEmpty` drops it entirely.
+ */
+export function BrandLine({ brand, className, hideWhenEmpty = false }: { brand?: string | null; className?: string; hideWhenEmpty?: boolean }) {
+  const name = brand?.trim();
+  if (!name && hideWhenEmpty) return null;
+  return (
+    <p className={cn("min-h-4 truncate text-xs font-semibold leading-4 text-foreground", className)} data-testid="listing-brand">
+      {name ? (
+        <>
+          <span className="font-normal text-muted-foreground">Brand: </span>
+          {name}
+        </>
+      ) : (
+        <span aria-hidden>{"\u00a0"}</span>
+      )}
+    </p>
+  );
+}
+
 /** Up to three short spec values for the card (size, material, … from the listing's attributes). */
 function specChips(item: ListingSearchCard): string[] {
   const order = ["size", "material", "pressure_rating", "product_type"];
@@ -66,11 +87,7 @@ export function ListingCard({ item }: { item: ListingSearchCard }) {
               </>
             )}
           </p>
-          {/* Brand on every card; listings without one say so, so cards line up and buyers aren't left guessing. */}
-          <p className="truncate text-xs font-semibold text-foreground" data-testid="listing-card-brand">
-            <span className="font-normal text-muted-foreground">Brand: </span>
-            {item.brandName?.trim() || <span className="font-normal text-muted-foreground">Not specified</span>}
-          </p>
+          <BrandLine brand={item.brandName} />
           <h3 className="line-clamp-2 font-heading text-base font-bold leading-5 text-foreground group-hover:underline">
             {item.title}
           </h3>

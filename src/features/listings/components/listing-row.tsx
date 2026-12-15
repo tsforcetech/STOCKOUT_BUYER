@@ -11,6 +11,7 @@ import type { ListingSnapshot } from "@/lib/favorites/favorites-context";
 import { formatMoney, humanize, timeAgo } from "@/lib/utils/format";
 import type { ListingSearchCard } from "@/api/types/search";
 import { SellerTick, VerifiedTag } from "./verified-tag";
+import { BrandLine } from "./listing-card";
 import { attributeDisplayValue } from "../lib/attribute-value";
 import { listingPath, listingPlace } from "@/lib/seo/site";
 
@@ -29,10 +30,9 @@ export function listingSnapshot(item: ListingSearchCard): ListingSnapshot {
   };
 }
 
-/** Key specs shown as chips: brand / grade from the card, then the first listing attributes that carry a value. */
+/** Key specs shown as chips: grade from the card (brand has its own line), then the first listing attributes that carry a value. */
 export function listingSpecs(item: ListingSearchCard, max = 4): string[] {
   const specs: string[] = [];
-  if (item.brandName) specs.push(item.brandName);
   if (item.gradeName) specs.push(`Grade ${item.gradeName}`);
   for (const a of item.attributes ?? []) {
     const value = attributeDisplayValue(a);
@@ -68,6 +68,7 @@ export function ListingRow({ item }: { item: ListingSearchCard }) {
               </>
             )}
           </p>
+          <BrandLine brand={item.brandName} />
           <h3 className="line-clamp-2 pr-10 font-heading text-[15px] font-bold leading-5 text-foreground sm:pr-0 sm:text-lg sm:leading-6">
             <Link to={href} className="after:absolute after:inset-0 after:content-[''] group-hover:underline focus-visible:outline-none">
               {item.title}

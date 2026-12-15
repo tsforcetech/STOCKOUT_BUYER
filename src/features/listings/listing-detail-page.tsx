@@ -28,6 +28,7 @@ import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { IMPACT_BANNERS, IMPACT_MESSAGES, ImpactBanner } from "@/features/sustainability/impact-banner";
 import type { PublicListingDetailResponse } from "@/api/types/seller-listings";
 import { ListingRail } from "./components/listing-rail";
+import { BrandLine } from "./components/listing-card";
 import { isSameItem, sameItemQuery } from "./lib/same-item";
 import type { ListingSearchCard } from "@/api/types/search";
 import { ListingGallery } from "./components/listing-gallery";
@@ -223,6 +224,8 @@ export default function ListingDetailPage() {
                 <ListingShareButton title={l.title} url={url} />
               </div>
             </div>
+
+            <BrandLine brand={l.brandName} hideWhenEmpty className="mt-2 text-sm leading-5" />
 
             <p className="mt-3 font-heading text-3xl font-bold text-foreground">
               {formatMoney(l.basePrice, l.currency)}
