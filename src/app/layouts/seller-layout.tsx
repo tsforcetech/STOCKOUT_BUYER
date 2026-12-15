@@ -1,7 +1,11 @@
 import * as React from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { notificationKeys, notificationsService } from "@/services/notifications.service";
+import { LiveAlertProvider } from "@/features/live-alerts/live-alert-center";
+import { useInboxAlerts } from "@/features/live-alerts/inbox-alerts";
+import type { LiveAlert } from "@/features/live-alerts/live-alert";
 import {
   BankIcon,
   DotsThreeOutlineIcon,
@@ -407,6 +411,7 @@ export function SellerLayout() {
   }, [location.pathname]);
 
   return (
+    <SellerLiveAlerts>
     <div className="flex min-h-dvh flex-col bg-surface">
       <header className="sticky top-0 z-30 flex h-[64px] items-center gap-3 border-b border-border bg-surface px-4 sm:px-6 lg:border-b-0">
         <button
@@ -479,5 +484,29 @@ export function SellerLayout() {
       </div>
       <MobileTabBar onMore={() => setOpen((o) => !o)} moreOpen={open} />
     </div>
+    </SellerLiveAlerts>
   );
+}
+
+/** Centre popup + chime for new orders and buyer updates while the seller portal is open (see live-alerts). */
+function SellerLiveAlerts({ children }: { children: React.ReactNode }) {
+  const qc = useQueryClient();
+  const onOpen = React.useCallback(
+    (a: LiveAlert) => {
+      if (!a.notificationId) return;
+      void notificationsService.markRead(a.notificationId).finally(() => void qc.invalidateQueries({ queryKey: notificationKeys.all }));
+    },
+    [qc],
+  );
+  return (
+    <LiveAlertProvider inboxHref="/seller/notifications" onOpen={onOpen}>
+      <SellerInboxWatcher />
+      {children}
+    </LiveAlertProvider>
+  );
+}
+
+function SellerInboxWatcher() {
+  useInboxAlerts();
+  return null;
 }
