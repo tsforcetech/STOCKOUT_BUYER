@@ -328,6 +328,76 @@ describe("E2 bulk import", () => {
     expect(localStorage.getItem("stockout.import.mappings.v2")).toContain("item code");
   });
 
+  it("matches the category's attributes to the seller's columns and writes them into the upload", async () => {
+    const FCU = "33333333-4444-5555-6666-777777777777";
+    let uploaded: File | null = null;
+    const attr = (code: string, name: string, dataType: string, order: number, options: string[] = []) => ({
+      attributeDefinitionId: code, code, name, description: null, dataType, isRequired: false, displayOrder: order, minLength: null, maxLength: null, minValue: 0, maxValue: null,
+      decimalPrecision: dataType === "DECIMAL" ? 3 : null, regexPattern: null, isInherited: false, sourceCategoryId: null,
+      options: options.map((value, i) => ({ attributeOptionId: value, value, displayOrder: i, isActive: true, version: 1 })),
+    });
+    setup([
+      { method: "GET", path: BASE, respond: () => ({ body: { items: [], totalCount: 0, page: 1, pageSize: 20 } }) },
+      {
+        method: "GET",
+        path: "/api/v1/catalog/categories",
+        respond: () => ({ body: { success: true, data: [{ categoryId: "c-hvac", slug: "hvac", parentCategoryId: null, name: "HVAC & Air Conditioning", children: [{ categoryId: FCU, slug: "fcu", parentCategoryId: "c-hvac", name: "AHU & FCU", children: [] }] }] } }),
+      },
+      {
+        method: "GET",
+        path: `/api/v1/catalog/categories/${FCU}/attributes`,
+        respond: () => ({
+          body: {
+            success: true,
+            data: [
+              attr("cooling_capacity_tr", "Cooling capacity (TR)", "DECIMAL", 1),
+              attr("item_type", "Item type", "TEXT", 8),
+              attr("cooling_capacity_kw", "Cooling capacity (kW)", "DECIMAL", 17),
+              attr("airflow_cfm", "Airflow (CFM)", "DECIMAL", 19),
+              attr("cooling_type", "Cooling type", "SINGLE_SELECT", 20, ["Standard", "District Cooling"]),
+              attr("chw_condition", "Chilled water condition (°C)", "TEXT", 21),
+            ],
+          },
+        }),
+      },
+      { method: "POST", path: BASE, respond: () => ({ status: 201, body: jobDto("CREATED") }) },
+      { method: "POST", path: `${BASE}/${JOB}/upload-excel`, respond: ({ body }) => ((uploaded = (body as FormData).get("file") as File), { body: jobDto("EXCEL_UPLOADED") }) },
+      { method: "POST", path: `${BASE}/${JOB}/validate`, respond: () => ({ body: jobDto("VALIDATED") }) },
+      { method: "GET", path: `${BASE}/${JOB}/results`, respond: () => ({ body: results("VALIDATED", { failedRows: 0 }) }) },
+      { method: "GET", path: `${BASE}/${JOB}/preview`, respond: () => ({ body: preview("VALIDATED", []) }) },
+    ]);
+    const csv = "Item Code,Item Name,Available Qty,UOM,Price,Capacity (Kw),TR,CFM,Type,Chw Condition\r\nYGFC08,York FCU 08,3,PCS,900,5.19,1.47396,579.18,District Cooling,5.5 to 14.5\r\n";
+    const user = userEvent.setup({ applyAccept: false });
+    renderWithApp(routes, "/seller/listings/import");
+    await user.upload(await screen.findByLabelText(/Upload your product list/), new File([csv], "york.csv", { type: "text/csv" }));
+    expect(await screen.findByText(/Match the category above to see its details/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Source for Category" }));
+    await user.click(await screen.findByRole("option", { name: "Same for every row…" }));
+    await user.click(screen.getByRole("combobox", { name: "Category for every row" }));
+    await user.click(await screen.findByRole("option", { name: "HVAC & Air Conditioning › AHU & FCU" }));
+
+    // Matched by name and unit; "Type" goes to the Cooling type dropdown because its values are options there.
+    const details = await screen.findByRole("list", { name: "Product detail matching" });
+    expect(within(details).getByTestId("attr-cooling_capacity_kw")).toHaveTextContent("e.g. 5.19");
+    expect(within(details).getByTestId("attr-cooling_capacity_tr")).toHaveTextContent("e.g. 1.474");
+    expect(within(details).getByTestId("attr-cooling_type")).toHaveTextContent("e.g. District Cooling");
+    expect(within(details).getByTestId("attr-chw_condition")).toHaveTextContent("e.g. 5.5 to 14.5");
+    expect(within(details).getByRole("combobox", { name: "Source for Item type" })).toHaveTextContent("Not in my file");
+
+    await user.click(screen.getByRole("button", { name: /Continue with 1/ }));
+    await user.click(await screen.findByRole("button", { name: /Upload and check/ }));
+    await waitFor(() => expect(uploaded).not.toBeNull());
+    const sheets = (await readExcelFile(await readAs(uploaded!, "arrayBuffer"))) as Array<{ sheet: string; data: unknown[][] }>;
+    expect(JSON.parse(String(sheets[0].data[1][18]))).toEqual({
+      cooling_capacity_tr: "1.474",
+      cooling_capacity_kw: "5.19",
+      airflow_cfm: "579.18",
+      cooling_type: "District Cooling",
+      chw_condition: "5.5 to 14.5",
+    });
+  });
+
   describe("Match your categories", () => {
     const leaf = (id: string, name: string, parent: string) => ({ categoryId: id, slug: id, parentCategoryId: parent, name, children: [] });
     const TREE = [

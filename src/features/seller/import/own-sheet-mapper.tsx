@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
+import { useQueries } from "@tanstack/react-query";
+import { sellerListingsService } from "@/services/seller-listings.service";
 import { useCategoryIndex } from "../lib/queries";
+import { autoMatchAttributes, convertAttributeValue, type AttributeDef } from "./attribute-mapping";
 import { createCategoryMatcher } from "../bulk/rows";
 import {
   TARGETS,
@@ -93,13 +96,78 @@ export function MatchStep({
   const headers = React.useMemo(() => headersOf(rows, headerRow), [rows, headerRow]);
 
   // A layout seen before gets the seller's saved matching; otherwise our best guess.
+  // Attribute choices are saved in the same record under "@<code>" keys.
+  const savedAttrs = React.useRef<Mapping>({});
   React.useEffect(() => {
     const saved = loadSavedMapping(headerSignature(headers));
-    setMapping(saved ?? autoMap(headers));
+    const std: Mapping = {};
+    const attrs: Mapping = {};
+    for (const [k, v] of Object.entries(saved ?? {})) (k.startsWith("@") ? attrs : std)[k.replace(/^@/, "")] = v;
+    savedAttrs.current = attrs;
+    setMapping(saved ? std : autoMap(headers));
     setRemembered(!!saved);
   }, [headers]);
 
-  const converted: ConvertedRow[] = React.useMemo(() => convert(rows, headerRow, mapping, { resolveCategory }), [rows, headerRow, mapping, resolveCategory]);
+  // Category attributes: from the one category chosen for every row, or the categories found in the category column.
+  const categoryIds = React.useMemo(() => {
+    const src = mapping.category;
+    if (src?.kind === "fixed") return src.value ? [src.value] : [];
+    if (src?.kind !== "column") return [];
+    const ids = new Set<string>();
+    for (let r = headerRow + 1; r < rows.length && ids.size < 8; r++) {
+      const v = rows[r]?.[src.col];
+      if (!filled(v)) continue;
+      const id = resolveCategory(String(v).trim());
+      if (id) ids.add(id);
+    }
+    return [...ids];
+  }, [mapping.category, rows, headerRow, resolveCategory]);
+  const attrQueries = useQueries({
+    queries: categoryIds.map((id) => ({
+      queryKey: ["seller", "import", "category-attributes", id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => sellerListingsService.categoryAttributes(id, signal),
+      staleTime: 5 * 60_000,
+    })),
+  });
+  const attrsLoading = attrQueries.some((q) => q.isLoading);
+  const attrData = attrQueries.map((q) => q.data);
+  const { attrDefs, allowedFor } = React.useMemo(() => {
+    const byCode = new Map<string, AttributeDef & { displayOrder: number }>();
+    const allowed = new Map<string, Set<string>>();
+    attrData.forEach((list, i) => {
+      if (!list) return;
+      allowed.set(categoryIds[i], new Set(list.map((a) => a.code)));
+      for (const a of list) if (!byCode.has(a.code)) byCode.set(a.code, a);
+    });
+    return { attrDefs: [...byCode.values()].sort((a, b) => a.displayOrder - b.displayOrder), allowedFor: (id: string) => allowed.get(id) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(attrData.map((d) => d?.map((a) => a.code))), categoryIds.join()]);
+
+  const [attrMapping, setAttrMapping] = React.useState<Mapping>({});
+  const touched = React.useRef(new Set<string>());
+  const usedCols = React.useMemo(() => new Set(Object.values(mapping).flatMap((m) => (m.kind === "column" ? [m.col] : []))), [mapping]);
+  const attrKey = attrDefs.map((a) => a.code).join("|");
+  React.useEffect(() => {
+    const auto = autoMatchAttributes(headers, usedCols, attrDefs, (col) => rows.slice(headerRow + 1, headerRow + 21).map((r) => r?.[col]));
+    setAttrMapping((prev) => {
+      const next: Mapping = { ...auto };
+      for (const a of attrDefs) {
+        if (touched.current.has(a.code) && prev[a.code]) next[a.code] = prev[a.code];
+        else if (savedAttrs.current[a.code]) next[a.code] = savedAttrs.current[a.code];
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attrKey, headers, usedCols]);
+  const setAttr = (code: string, src: FieldSource) => {
+    touched.current.add(code);
+    setAttrMapping((m) => ({ ...m, [code]: src }));
+  };
+
+  const converted: ConvertedRow[] = React.useMemo(
+    () => convert(rows, headerRow, mapping, { resolveCategory, attributes: attrDefs.length ? { defs: attrDefs, mapping: attrMapping, allowedFor } : undefined }),
+    [rows, headerRow, mapping, resolveCategory, attrDefs, attrMapping, allowedFor],
+  );
   const incomplete = converted.filter((r) => r.missing.length > 0);
   const withNotes = converted.filter((r) => r.notes.length > 0);
   const required = TARGETS.filter((t) => t.required);
@@ -114,7 +182,7 @@ export function MatchStep({
     setBuilding(true);
     setError(null);
     try {
-      saveMapping(headerSignature(headers), mapping);
+      saveMapping(headerSignature(headers), { ...mapping, ...Object.fromEntries(Object.entries(attrMapping).map(([k, v]) => [`@${k}`, v])) });
       if (reviewCategories?.(converted, file.name)) return;
       const out = await writeTemplate(converted);
       onReady({ file: out, sourceName: file.name, rows: converted.length });
@@ -208,6 +276,65 @@ export function MatchStep({
     );
   };
 
+  const attrSet = attrDefs.filter((a) => (attrMapping[a.code]?.kind ?? "none") !== "none").length;
+  const renderAttr = (a: AttributeDef) => {
+    const src = attrMapping[a.code] ?? { kind: "none" };
+    const ok = src.kind !== "none" && !(src.kind === "fixed" && !src.value.trim());
+    let example: { value?: string; note?: string } = {};
+    if (src.kind === "column") {
+      for (let r = headerRow + 1; r < Math.min(rows.length, headerRow + 30) && !example.value && !example.note; r++) example = convertAttributeValue(a, rows[r]?.[src.col]);
+    } else if (src.kind === "fixed") example = convertAttributeValue(a, src.value);
+    const select = a.dataType === "SINGLE_SELECT" || a.dataType === "BOOLEAN";
+    return (
+      <li key={a.code} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4" data-testid={`attr-${a.code}`}>
+        <span className="flex items-center gap-2 pt-2 text-sm font-medium text-foreground sm:w-44 sm:shrink-0">
+          {ok ? <CheckCircleIcon weight="fill" className="size-4 shrink-0 text-success" aria-hidden /> : <CircleIcon className="size-4 shrink-0 text-muted-foreground/50" aria-hidden />}
+          {a.name}
+        </span>
+        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+          <div className="min-w-0">
+            <NativeSelect
+              aria-label={`Source for ${a.name}`}
+              value={valueOf(src)}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "none") setAttr(a.code, { kind: "none" });
+                else if (v === "fixed") setAttr(a.code, { kind: "fixed", value: src.kind === "fixed" ? src.value : "" });
+                else setAttr(a.code, { kind: "column", col: Number(v.slice(4)) });
+              }}
+            >
+              <option value="none">Not in my file</option>
+              <option value="fixed">Same for every row…</option>
+              {headers.map((h, i) => (
+                <option key={i} value={`col:${i}`}>
+                  {`${columnLetter(i)} · ${h}`}
+                </option>
+              ))}
+            </NativeSelect>
+            {example.note ? (
+              <p className="mt-1 truncate text-xs text-warning-soft-foreground">{example.note}</p>
+            ) : example.value ? (
+              <p className="mt-1 truncate text-xs text-muted-foreground">e.g. {example.value}</p>
+            ) : null}
+          </div>
+          {src.kind === "fixed" &&
+            (select ? (
+              <NativeSelect aria-label={`${a.name} for every row`} value={src.value} onChange={(e) => setAttr(a.code, { kind: "fixed", value: e.target.value })}>
+                <option value="">Choose…</option>
+                {(a.dataType === "BOOLEAN" ? [{ value: "Yes" }, { value: "No" }] : a.options.filter((o) => o.isActive !== false)).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.value}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <Input aria-label={`${a.name} for every row`} value={src.value} onChange={(e) => setAttr(a.code, { kind: "fixed", value: e.target.value })} />
+            ))}
+        </div>
+      </li>
+    );
+  };
+
   const ready = converted.length - incomplete.length;
 
   return (
@@ -274,6 +401,24 @@ export function MatchStep({
           <ul className="divide-y divide-border" aria-label="Column matching">
             {required.map(renderField)}
           </ul>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl bg-surface" aria-label="Product details">
+          <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+            <h2 className="font-heading text-base font-bold text-foreground">Product details</h2>
+            <span className="text-xs text-muted-foreground">{attrDefs.length ? `${attrSet} of ${attrDefs.length} matched · from the category` : ""}</span>
+          </header>
+          {!categoryIds.length ? (
+            <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">Match the category above to see its details (capacity, size, model…) and match them to your columns.</p>
+          ) : attrsLoading ? (
+            <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">Loading the category&apos;s details…</p>
+          ) : !attrDefs.length ? (
+            <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">This category has no extra details to fill in.</p>
+          ) : (
+            <ul className="divide-y divide-border" aria-label="Product detail matching">
+              {attrDefs.map(renderAttr)}
+            </ul>
+          )}
         </section>
 
         <details className="group overflow-hidden rounded-2xl bg-surface">

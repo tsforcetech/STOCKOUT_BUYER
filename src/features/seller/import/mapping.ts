@@ -4,6 +4,8 @@
  * row 2), so TARGETS must stay in exactly this order.
  */
 
+import { rowAttributes, type AttributeDef } from "./attribute-mapping";
+
 export type FieldKind = "text" | "number" | "date";
 export interface TargetField {
   key: string;
@@ -18,18 +20,20 @@ export interface TargetField {
   defaultFixed?: string;
   /** Rarely changed; shown under "More fields". */
   advanced?: boolean;
+  /** Only an exact heading matches (e.g. "Condition"), so "Chw Condition" is left for a category attribute. */
+  exact?: boolean;
 }
 
 export const TARGETS: TargetField[] = [
   { key: "sku", header: "Seller SKU*", label: "Item code / SKU", required: true, kind: "text", synonyms: ["sku", "seller sku", "item code", "item no", "item number", "product code", "part number", "part no", "code", "ref", "reference", "article"] },
   { key: "title", header: "Title*", label: "Product name", required: true, kind: "text", synonyms: ["title", "product name", "item name", "name", "product", "item", "material", "description of goods", "item description"] },
-  { key: "category", header: "Category Code or ID*", label: "Category", required: true, kind: "text", synonyms: ["category", "category code", "group", "item group", "product group", "family", "type"], fixedHint: "Choose one category for every row" },
+  { key: "category", header: "Category Code or ID*", label: "Category", required: true, kind: "text", synonyms: ["category", "category code", "group", "item group", "product group", "family", "product type", "item type"], fixedHint: "Choose one category for every row" },
   { key: "description", header: "Description", label: "Description", kind: "text", synonyms: ["description", "details", "specification", "specs", "remarks", "notes", "long description"] },
   { advanced: true, key: "pricingMode", header: "Pricing Mode", label: "Pricing mode", kind: "text", synonyms: ["pricing mode", "price type", "sale type"], defaultFixed: "FIXED_PRICE" },
   { advanced: true, key: "currency", header: "Currency", label: "Currency", kind: "text", synonyms: ["currency", "curr", "ccy"], defaultFixed: "AED" },
   { key: "price", header: "Base Price*", label: "Price per unit", required: true, kind: "number", synonyms: ["price", "unit price", "base price", "rate", "selling price", "sale price", "unit cost", "cost", "amount per unit", "price aed", "rate aed"] },
   { key: "brand", header: "Brand Name or ID", label: "Brand", kind: "text", synonyms: ["brand", "make", "manufacturer", "mfr", "oem"] },
-  { key: "condition", header: "Condition", label: "Condition", kind: "text", synonyms: ["condition", "state", "new used"], fixedHint: "e.g. Brand New" },
+  { key: "condition", header: "Condition", label: "Condition", kind: "text", exact: true, synonyms: ["condition", "state", "new used"], fixedHint: "e.g. Brand New" },
   { advanced: true, key: "grade", header: "Grade", label: "Grade", kind: "text", synonyms: ["grade", "quality"] },
   { key: "quantity", header: "Quantity*", label: "Quantity", required: true, kind: "number", synonyms: ["quantity", "qty", "stock", "available", "balance", "on hand", "closing stock", "qty available", "units"] },
   { key: "unit", header: "Quantity Unit*", label: "Unit", required: true, kind: "text", synonyms: ["unit", "uom", "unit of measure", "units of measure", "measure"], fixedHint: "e.g. PCS, M, KG" },
@@ -101,7 +105,7 @@ export function autoMap(headers: string[]): Mapping {
   }
   const candidates: Array<{ t: number; col: number; pos: number }> = [];
   TARGETS.forEach((t, ti) => {
-    if (mapping[t.key]) return;
+    if (mapping[t.key] || t.exact) return;
     h.forEach((name, col) => {
       if (used.has(col)) return;
       const positions = t.synonyms.filter((s) => s.length >= 3).map((s) => wordAt(name, s)).filter((p) => p >= 0);
@@ -155,6 +159,13 @@ const text = (v: Cell) => (isBlank(v) ? "" : v instanceof Date ? v.toISOString()
 export interface ConvertOptions {
   /** Turns a category name/path from the seller's sheet into a StockOut category id; null when unknown. */
   resolveCategory?: (value: string) => string | null;
+  /** Category attributes matched on "Match columns"; written into the Dynamic Attributes cell as JSON. */
+  attributes?: {
+    defs: AttributeDef[];
+    mapping: Mapping;
+    /** Attribute codes that belong to a category id; rows only get their own category's attributes. */
+    allowedFor?: (categoryId: string) => Set<string> | undefined;
+  };
 }
 
 export interface ConvertedRow {
@@ -187,6 +198,14 @@ export function convert(rows: Cell[][], headerRow: number, mapping: Mapping, opt
       if (t.kind === "number" && typeof value === "string" && value !== "") notes.push(`${t.label} "${value}" isn't a number`);
       return value;
     });
+    if (options.attributes?.defs.length) {
+      const at = TARGETS.findIndex((t) => t.key === "attributes");
+      const ownColumn = mapping.attributes?.kind === "column" && cells[at] !== "";
+      const categoryId = String(cells[TARGETS.findIndex((t) => t.key === "category")] ?? "");
+      const { values, notes: attrNotes } = rowAttributes(row, options.attributes.mapping, options.attributes.defs, options.attributes.allowedFor?.(categoryId));
+      notes.push(...attrNotes);
+      if (!ownColumn && Object.keys(values).length) cells[at] = JSON.stringify(values);
+    }
     out.push({ sourceRow: r + 1, cells, missing, notes });
   }
   return out;
