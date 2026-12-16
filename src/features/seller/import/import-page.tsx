@@ -29,7 +29,7 @@ import { ListingAccessNotice, canManageListings } from "../components/listing-ac
 import { Notice } from "../components/notice";
 import { BackLink } from "../components/back-link";
 import { Stepper } from "../components/stepper";
-import { categoryIndexFrom, categoryTreeQuery, useActiveSeller, type CategoryEntry } from "../lib/queries";
+import { categoryIndexFrom, categoryTreeQuery, useActiveSeller, useCategoryIndex, type CategoryEntry } from "../lib/queries";
 import { DropZone } from "../bulk/drop-zone";
 import { createCategoryMatcher } from "../bulk/rows";
 import { IMPORT_STEPS, localSource, rememberSource, rememberZip, importErrorMessage, importKeys, isUncertain, saveBlob, statusLabel } from "./shared";
@@ -37,6 +37,7 @@ import { MatchStep, type ConvertedSheet } from "./own-sheet-mapper";
 import { TARGETS, convert, readSellerFile, templateRowCount, writeTemplate, type ConvertedRow, type Mapping, type Sheet } from "./mapping";
 import { CATEGORY_COL, applyCategoryChoices, categoryGroups, createCategorySuggester, saveCategoryChoices, type CategoryGroup } from "./category-match";
 import { CategoryStep } from "./category-step";
+import { PhotoCheckPanel, withPhotoFixes, type PhotoPlan } from "./photo-check-panel";
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The template's columns, read in place (column i feeds field i). */
@@ -94,6 +95,10 @@ export default function SellerImportPage() {
   // Once seen, "Match columns" stays mounted (hidden) so going back finds every choice exactly as the seller left it.
   const [matchSeen, setMatchSeen] = React.useState(false);
   const [sourceKey, setSourceKey] = React.useState(0);
+  // The photos check on step 3: when names were fixed to match the ZIP, the corrected list is what's uploaded.
+  const [photoPlan, setPhotoPlan] = React.useState<PhotoPlan | null>(null);
+  const { index: categoryIndex } = useCategoryIndex();
+  const categoryName = React.useCallback((v: string | number) => categoryIndex.get(String(v))?.path.join(" › ") ?? String(v), [categoryIndex]);
 
   // Each step is a history entry. A step whose data is gone (after a reload, or coming back from an import) shows
   // step 1 again.
@@ -280,7 +285,8 @@ export default function SellerImportPage() {
         jobId = (await bulkImportService.create(sellerId)).jobId;
         go("excel");
       }
-      await bulkImportService.uploadExcel(sellerId, jobId, ready.file);
+      const list = zip && photoPlan?.check?.changed ? await withPhotoFixes(photoPlan) : ready.file;
+      await bulkImportService.uploadExcel(sellerId, jobId, list);
       if (source) rememberSource(jobId, source.file);
       if (zip) {
         go("zip");
@@ -438,6 +444,7 @@ export default function SellerImportPage() {
 
           {step === 3 && ready && (
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+              <div className="min-w-0 space-y-4">
               <SectionCard>
                 <h2 className="font-heading text-lg font-bold text-foreground">Product photos</h2>
                 <p className="mb-4 mt-1 text-sm text-muted-foreground">
@@ -469,6 +476,8 @@ export default function SellerImportPage() {
                   </p>
                 )}
               </SectionCard>
+              <PhotoCheckPanel file={ready.file} zip={zip} keepsUploadedPhotos={!!replaceJob} categoryName={categoryName} onPlan={setPhotoPlan} />
+              </div>
 
               <aside className="space-y-4 lg:sticky lg:top-[80px]" aria-label="Summary">
                 <SectionCard>

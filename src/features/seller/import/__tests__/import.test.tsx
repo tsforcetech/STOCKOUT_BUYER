@@ -7,6 +7,7 @@ import { TEMPLATE_HEADERS, readAs, writeTemplate } from "../mapping";
 import { routes } from "@/app/router/router";
 import { renderWithApp, sessionRoutes } from "@/test/render";
 import { mockFetch, type MockRoute } from "@/test/http";
+import { makeZip } from "@/test/zip";
 
 afterEach(() => {
   toast.dismiss();
@@ -583,6 +584,58 @@ describe("E2 bulk import", () => {
       await user.click(screen.getByRole("button", { name: /Upload your list \(done, go back to this step\)/ }));
       expect(await screen.findByRole("heading", { name: "Replace spreadsheet" })).toBeInTheDocument();
       expect(router.state.location.search).toBe(`?replace=${JOB}`); // a new list for the same import
+    });
+
+    it("previews the listing, checks the photo names against the ZIP and uploads them fixed", async () => {
+      const log: string[] = [];
+      let uploaded: File | null = null;
+      const LEAF = "33333333-4444-5555-6666-777777777777";
+      setup([
+        ...jobRoutes(log).map((r) => (r.path === `${BASE}/${JOB}/upload-excel` ? { ...r, respond: ({ body }: { body: unknown }) => ((uploaded = (body as FormData).get("file") as File), { body: jobDto("EXCEL_UPLOADED") }) } : r)),
+        { method: "GET", path: "/api/v1/catalog/categories", respond: () => ({ body: { success: true, data: [{ categoryId: "c-hvac", slug: "hvac", parentCategoryId: null, name: "HVAC", children: [{ categoryId: LEAF, slug: "fcu", parentCategoryId: "c-hvac", name: "AHU & FCU", children: [] }] }] } }) },
+        { method: "GET", path: `/api/v1/catalog/categories/${LEAF}/attributes`, respond: () => ({ body: { success: true, data: [] } }) },
+      ]);
+      const csv = "Item Code,Item Name,Brand,Available Qty,UOM,Price,Location,Image References\r\nYGFC08,Chilled Water Fan Coil Unit YGFC08,YORK,34,Nos,1043.12,Dubai,FCU/YGFC Image; YGFC Spec\r\nYGFC12,Chilled Water Fan Coil Unit YGFC12,YORK,62,Nos,1186.77,Dubai,FCU/YGFC Image; YGFC Spec\r\nYX1,Spare,YORK,2,Nos,10,Dubai,pump\r\n";
+      const user = userEvent.setup({ applyAccept: false });
+      renderWithApp(routes, "/seller/listings/import");
+      await user.upload(await screen.findByLabelText(/Upload your product list/), new File([csv], "stephen.csv", { type: "text/csv" }));
+      await user.click(await screen.findByRole("combobox", { name: "Source for Category" }));
+      await user.click(await screen.findByRole("option", { name: "Same for every row…" }));
+      await user.click(screen.getByRole("combobox", { name: "Category for every row" }));
+      await user.click(await screen.findByRole("option", { name: "HVAC › AHU & FCU" }));
+
+      // Match columns: the first product as a buyer will see it.
+      const card = await screen.findByTestId("listing-preview");
+      expect(card).toHaveTextContent("Chilled Water Fan Coil Unit YGFC08");
+      expect(card).toHaveTextContent("HVAC › AHU & FCU");
+      expect(card).toHaveTextContent("YORK");
+      expect(card).toHaveTextContent("34 Nos available");
+      expect(card).toHaveTextContent("/Nos");
+      await user.click(screen.getByRole("button", { name: "Next product" }));
+      expect(screen.getByTestId("listing-preview")).toHaveTextContent("Chilled Water Fan Coil Unit YGFC12");
+
+      await user.click(screen.getByRole("button", { name: /Continue with 3/ }));
+      const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+      const zip = new File([await makeZip(["FCU/YGFC Image.jpg", "FCU/YGFC Spec.png", "FCU/YDFC Image.jpg"].map((path) => ({ path, data: jpg })))], "FCU.zip");
+      await user.upload(await screen.findByLabelText(/Product photos/), zip);
+
+      expect(await screen.findByTestId("photo-check-counts")).toHaveTextContent("3 products · 2 with photos · 1 without");
+      expect(screen.getByText(/We fixed the photo names in 2 rows to match your ZIP/)).toBeInTheDocument();
+      expect(within(screen.getByRole("list", { name: "Fixed photo names" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+        "FCU/YGFC Image → FCU/YGFC Image.jpg (2 products)",
+        "YGFC Spec → FCU/YGFC Spec.png (2 products)",
+      ]);
+      // "pump" fits nothing: the seller can pick a photo for it.
+      await user.click(screen.getByRole("combobox", { name: "Photo for pump" }));
+      await user.click(await screen.findByRole("option", { name: "FCU/YDFC Image.jpg" }));
+      expect(await screen.findByTestId("photo-check-counts")).toHaveTextContent("3 products · 3 with photos · 0 without");
+      expect(screen.getAllByTestId("listing-preview").at(-1)).toHaveTextContent("2 photos");
+
+      await user.click(screen.getByRole("button", { name: /Upload and check/ }));
+      await waitFor(() => expect(uploaded).not.toBeNull());
+      const sheets = (await readExcelFile(await readAs(uploaded!, "arrayBuffer"))) as Array<{ sheet: string; data: unknown[][] }>;
+      const images = TEMPLATE_HEADERS.indexOf("Image References");
+      expect(sheets[0].data.slice(1).map((r) => r[images])).toEqual(["FCU/YGFC Image.jpg; FCU/YGFC Spec.png", "FCU/YGFC Image.jpg; FCU/YGFC Spec.png", "FCU/YDFC Image.jpg"]);
     });
 
     it("is not offered once drafts were created", async () => {

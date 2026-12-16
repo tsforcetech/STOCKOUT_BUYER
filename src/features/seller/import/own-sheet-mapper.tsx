@@ -7,6 +7,7 @@ import { formatNumber } from "@/lib/utils/format";
 import { useQueries } from "@tanstack/react-query";
 import { sellerListingsService } from "@/services/seller-listings.service";
 import { useCategoryIndex } from "../lib/queries";
+import { ListingPreview } from "./listing-preview";
 import { autoMatchAttributes, convertAttributeValue, type AttributeDef } from "./attribute-mapping";
 import { createCategoryMatcher } from "../bulk/rows";
 import {
@@ -434,7 +435,7 @@ export function MatchStep({
         </details>
       </div>
 
-      <aside className="space-y-4 lg:sticky lg:top-[80px]" aria-label="Summary">
+      <aside className="space-y-4 lg:sticky lg:top-[80px] lg:max-h-[calc(100vh-96px)] lg:overflow-y-auto" aria-label="Summary">
         <section className="rounded-2xl bg-surface p-4 sm:p-5">
           <h2 className="font-heading text-base font-bold text-foreground">Your products</h2>
           <p className="sr-only" data-testid="mapping-counts">
@@ -507,6 +508,7 @@ export function MatchStep({
             </Button>
           </div>
         </section>
+        <ListingPreview rows={converted} categoryName={categoryName} />
       </aside>
     </div>
   );
