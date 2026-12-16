@@ -18,16 +18,9 @@ export interface SpecGroup {
   rows: SpecRow[];
 }
 
-const NOT_SPECIFIED = "Not specified by seller";
-
 function row(label: string, value: string | null | undefined): SpecRow | null {
   const v = value?.toString().trim();
   return v ? { label, value: v } : null;
-}
-
-/** Row that is always shown, with a muted "Not specified" when the seller gave no value. */
-function requiredRow(label: string, value: string | null | undefined): SpecRow {
-  return row(label, value) ?? { label, value: NOT_SPECIFIED, missing: true };
 }
 
 function compact(rows: Array<SpecRow | null>): SpecRow[] {
@@ -54,8 +47,8 @@ function warrantyText(l: PublicListingDetailResponse): string | null {
 }
 
 /**
- * The owner's specification sheet, in this order (Specifications.docx). Every row is always shown; empty ones read
- * "Not specified by seller". Item description is the Description section below the table.
+ * The owner's specification sheet, in this order (Specifications.docx). Buyers only see rows the seller filled in;
+ * empty ones are hidden (the admin app still shows every field). Item description is the Description section below the table.
  */
 const SHEET: Array<{ label: string; value: (l: PublicListingDetailResponse) => string | null | undefined; codes?: string[] }> = [
   { label: "Category", value: (l) => (l.categoryBreadcrumb?.length ? l.categoryBreadcrumb.join(" › ") : l.categoryName) },
@@ -78,7 +71,7 @@ const SHEET_CODES = new Set(SHEET.flatMap((r) => r.codes ?? []));
 
 /**
  * Every detail of a listing in labelled groups, for a single easy-to-scan table: the specification sheet first
- * (always complete), then the category's other specifications, size & weight, quantity & delivery.
+ * (filled-in rows only), then the category's other specifications, size & weight, quantity & delivery.
  */
 export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
   const unit = l.quantityUnitName ?? l.quantityUnitSymbol ?? l.unitOfMeasure;
@@ -94,11 +87,12 @@ export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
     const url = d.downloadUrl || d.cdnUrl || `/api/v1/files/${d.fileAssetId}/download`;
     return { label: `${documentTypeLabel(d.documentType)}${all.length > 1 ? ` ${i + 1}` : ""} (download)`, href: assetUrl(url) ?? url };
   };
-  const sheetRows = SHEET.map((r) => requiredRow(r.label, r.value(l)));
-  // "Datasheet / Catalogue" sits after Certification, before Location (Specifications.docx order).
-  sheetRows.splice(sheetRows.length - 1, 0, sheets.length
-    ? { label: "Datasheet / Catalogue", value: "", links: sheets.map((d, i) => link(d, i, sheets)) }
-    : { label: "Datasheet / Catalogue", value: "Not available", missing: true });
+  const sheetRows = compact(SHEET.map((r) => row(r.label, r.value(l))));
+  // "Datasheet / Catalogue" sits after Certification, before Location (Specifications.docx order); only when uploaded.
+  if (sheets.length) {
+    const at = sheetRows.findIndex((r) => r.label === "Location");
+    sheetRows.splice(at === -1 ? sheetRows.length : at, 0, { label: "Datasheet / Catalogue", value: "", links: sheets.map((d, i) => link(d, i, sheets)) });
+  }
 
   const groups: SpecGroup[] = [
     { title: "Specifications", rows: sheetRows },
@@ -106,8 +100,8 @@ export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
     {
       title: "More specifications",
       rows: (l.attributes ?? [])
-        .filter((a) => !SHEET_CODES.has(a.code))
-        .map((a) => ({ label: a.name, value: attributeDisplayValue(a) ?? "—", missing: attributeDisplayValue(a) == null })),
+        .filter((a) => !SHEET_CODES.has(a.code) && attributeDisplayValue(a) != null)
+        .map((a) => ({ label: a.name, value: attributeDisplayValue(a)! })),
     },
     {
       title: "Size & weight",

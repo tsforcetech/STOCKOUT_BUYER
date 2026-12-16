@@ -26,17 +26,18 @@ const base = {
 } as unknown as PublicListingDetailResponse;
 
 describe("listingSpecGroups", () => {
-  it("lists the specification sheet in the owner's order with every row present", () => {
+  it("lists the filled-in specification rows in the owner's order and hides empty ones", () => {
     const [sheet] = listingSpecGroups(base);
     expect(sheet.title).toBe("Specifications");
-    expect(sheet.rows.map((r) => r.label)).toEqual([
-      "Category", "Item type", "Material", "Grade", "Class", "Size 1", "Size 2", "Standard", "Brand",
-      "Country of origin", "Warranty", "Condition", "Purchased year", "Certification", "Datasheet / Catalogue", "Location",
-    ]);
+    const labels = sheet.rows.map((r) => r.label);
+    const order = ["Category", "Item type", "Material", "Grade", "Class", "Size 1", "Size 2", "Standard", "Brand",
+      "Country of origin", "Warranty", "Condition", "Purchased year", "Certification", "Datasheet / Catalogue", "Location"];
+    expect(labels).toEqual(order.filter((x) => labels.includes(x)));
     const byLabel = Object.fromEntries(sheet.rows.map((r) => [r.label, r]));
     expect(byLabel["Material"].value).toBe("PPR");
     expect(byLabel["Warranty"].value).toBe("2 years remaining");
-    expect(byLabel["Standard"]).toMatchObject({ value: "Not specified by seller", missing: true });
+    expect(byLabel["Standard"]).toBeUndefined();
+    expect(sheet.rows.some((r) => r.missing || /Not specified|Not available/.test(r.value))).toBe(false);
     expect(byLabel["Datasheet / Catalogue"].links?.[0].href).toBe("https://cdn/x.pdf");
     expect(byLabel["Location"].value).toBe("Jebel Ali, Dubai");
   });
@@ -44,6 +45,8 @@ describe("listingSpecGroups", () => {
   it("keeps other specifications and non-datasheet documents in their own groups", () => {
     const groups = listingSpecGroups(base);
     expect(groups.find((g) => g.title === "More specifications")?.rows.map((r) => r.label)).toEqual(["Pressure rating"]);
+    // No datasheet → no "Datasheet / Catalogue" row at all.
+    expect(listingSpecGroups({ ...base, documents: [] } as unknown as PublicListingDetailResponse)[0].rows.some((r) => r.label === "Datasheet / Catalogue")).toBe(false);
     expect(groups.find((g) => g.title === "Documents")?.rows[0].links?.[0].href).toBe("https://cdn/c.pdf");
   });
 
