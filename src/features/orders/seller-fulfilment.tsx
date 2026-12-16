@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarBlankIcon, CheckCircleIcon, HandshakeIcon, PackageIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CheckCircleIcon, HandshakeIcon, PackageIcon, TruckIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
@@ -29,6 +29,17 @@ export const LIFECYCLE_MESSAGES: Record<string, string> = {
   CHANGE_REASON_REQUIRED: "Say why the collection time is changing.",
   INVALID_COLLECTION_WINDOW: "The collection window must start before it ends.",
   CONFIRMED_COLLECTION_OUTSIDE_WINDOW: "The collection time must fall inside the collection window.",
+  // BE-3 seller-managed delivery
+  INVALID_DELIVERY_MODE: "Only orders you deliver yourself can be marked dispatched or delivered here.",
+  DELIVERY_EVIDENCE_REQUIRED: "Add the delivery proof reference (for example the signed delivery note number).",
+  INVALID_EVIDENCE_TYPE: "That kind of proof isn't accepted for a delivery. Try again.",
+  INVALID_MEDIA_ASSET: "The proof file couldn't be checked. Use a proof reference instead.",
+  MEDIA_VALIDATION_FAILED: "The proof file couldn't be checked. Use a proof reference instead.",
+  CARRIER_NAME_TOO_LONG: "The carrier name can be up to 150 characters.",
+  TRACKING_NUMBER_TOO_LONG: "The tracking number can be up to 150 characters.",
+  DISPATCH_REFERENCE_TOO_LONG: "The dispatch reference can be up to 150 characters.",
+  MISSING_SELLER_ID: "Choose the seller account first, then try again.",
+  INVALID_REQUEST: "Check the details you entered and try again.",
 };
 const RELOAD = new Set(["CONCURRENCY_CONFLICT", "INVALID_ROW_VERSION", "INVALID_SUB_ORDER_STATE", "INVALID_FULFILLMENT_TRANSITION"]);
 const errorText = (e: unknown) => {
@@ -36,9 +47,11 @@ const errorText = (e: unknown) => {
   return { code, text: (code && LIFECYCLE_MESSAGES[code]) || "We couldn't update this order. Try again." };
 };
 const isPickup = (sub: SellerSubOrderDto) => statusIs(sub.fulfillmentMethod, "BUYER_PICKUP");
+/** BE-3: the seller moves the goods themselves (chosen by the buyer at checkout). */
+export const isSellerDelivery = (sub: Pick<SellerSubOrderDto, "deliveryMode">) => statusIs(sub.deliveryMode, "SELLER_DELIVERY");
 const inFulfilment = (sub: SellerSubOrderDto) => statusIs(sub.status, "CONFIRMED") || statusIs(sub.status, "IN_FULFILLMENT");
 
-type Step = "prepare" | "ready" | "collected";
+type Step = "prepare" | "ready" | "collected" | "dispatch" | "delivered";
 
 /**
  * The next seller step for this sub-order, or null. Pickup and StockOut-freight orders are both marked ready for
@@ -47,6 +60,11 @@ type Step = "prepare" | "ready" | "collected";
 export function nextSellerStep(sub: SellerSubOrderDto): Step | null {
   if (!inFulfilment(sub)) return null;
   const f = sub.fulfillmentStatus;
+  if (isSellerDelivery(sub)) {
+    // BE-3: dispatch (any time after confirming) → delivered with proof. On the road = IN_TRANSIT or a dispatch time.
+    if (statusIs(f, "DELIVERED") || statusIs(f, "COLLECTED")) return null;
+    return statusIs(f, "IN_TRANSIT") || sub.dispatchedAtUtc ? "delivered" : "dispatch";
+  }
   if (statusIs(f, "NOT_STARTED") || !f) return "prepare";
   if (statusIs(f, "PREPARING")) return "ready";
   if (isPickup(sub) && statusIs(f, "READY_FOR_COLLECTION")) return "collected";
@@ -57,6 +75,8 @@ const STEP: Record<Step, { label: string; title: string; text: string; icon: Rea
   prepare: { label: "Start preparing", title: "Start preparing this order?", text: "The buyer sees that you're packing their order for StockOut freight.", icon: <PackageIcon /> },
   ready: { label: "Ready for collection", title: "Mark ready for collection?", text: "The buyer is told the goods are ready to collect from you.", icon: <CheckCircleIcon /> },
   collected: { label: "Confirm buyer collected", title: "Confirm the buyer collected the goods?", text: "This records the collection time. The buyer then has 5 days to accept the goods or report a problem.", icon: <HandshakeIcon /> },
+  dispatch: { label: "Mark dispatched", title: "Mark this order dispatched?", text: "The buyer sees that the goods are on the way, with the carrier and tracking number you add.", icon: <TruckIcon /> },
+  delivered: { label: "Mark delivered", title: "Mark this order delivered?", text: "Add the proof of delivery. StockOut checks it before the buyer's acceptance window starts.", icon: <CheckCircleIcon /> },
 };
 
 /**
@@ -73,12 +93,16 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
   const [proof, setProof] = React.useState("");
   const [remarks, setRemarks] = React.useState("");
   const [instructions, setInstructions] = React.useState("");
+  const [carrier, setCarrier] = React.useState("");
+  const [tracking, setTracking] = React.useState("");
 
   if (!inFulfilment(sub)) return null;
   if (!step)
     return (
       <p className="text-sm text-muted-foreground">
-        {isPickup(sub)
+        {isSellerDelivery(sub)
+          ? "You marked this order delivered. StockOut checks the proof, then the buyer's acceptance window starts."
+          : isPickup(sub)
           ? "No fulfilment step is waiting for you."
           : statusIs(sub.fulfillmentStatus, "READY_FOR_COLLECTION")
             ? "Marked ready. StockOut freight collects the goods from you and delivers to the buyer; each step appears here."
@@ -90,9 +114,18 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
     if (busy) return;
     setBusy(true);
     setError(null);
+    if (step === "delivered" && !proof.trim()) {
+      setError(LIFECYCLE_MESSAGES.DELIVERY_EVIDENCE_REQUIRED);
+      setBusy(false);
+      return;
+    }
     try {
       const updated =
-        step === "prepare"
+        step === "dispatch"
+          ? await sellerFulfilmentService.dispatch(sellerId, sub.subOrderId, sub.rowVersion, { carrierName: carrier.trim(), trackingNumber: tracking.trim(), dispatchReference: proof.trim(), remarks: remarks.trim() })
+          : step === "delivered"
+            ? await sellerFulfilmentService.deliver(sellerId, sub.subOrderId, sub.rowVersion, { proofReference: proof.trim(), remarks: remarks.trim() })
+            : step === "prepare"
           ? await sellerFulfilmentService.prepare(sellerId, sub.subOrderId, sub.rowVersion)
           : step === "ready"
             ? await sellerFulfilmentService.readyForCollection(sellerId, sub.subOrderId, sub.rowVersion, { collectionInstructions: instructions.trim(), collectionReference: proof.trim() })
@@ -104,6 +137,8 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
       setProof("");
       setRemarks("");
       setInstructions("");
+      setCarrier("");
+      setTracking("");
     } catch (e) {
       const { code, text } = errorText(e);
       setError(text);
@@ -164,6 +199,53 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
             </div>
           </div>
         )}
+        {step === "dispatch" && (
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="dispatch-carrier" className="text-sm font-medium text-foreground">
+                  Carrier <span className="font-normal text-muted-foreground">(optional)</span>
+                </label>
+                <Input id="dispatch-carrier" className="mt-1.5" value={carrier} onChange={(e) => setCarrier(e.target.value)} maxLength={150} placeholder="Your own truck, or the courier" />
+              </div>
+              <div>
+                <label htmlFor="dispatch-tracking" className="text-sm font-medium text-foreground">
+                  Tracking number <span className="font-normal text-muted-foreground">(optional)</span>
+                </label>
+                <Input id="dispatch-tracking" className="mt-1.5" value={tracking} onChange={(e) => setTracking(e.target.value)} maxLength={150} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="dispatch-reference" className="text-sm font-medium text-foreground">
+                Dispatch reference <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <Input id="dispatch-reference" className="mt-1.5" value={proof} onChange={(e) => setProof(e.target.value)} maxLength={150} placeholder="Delivery note or gate pass number" />
+            </div>
+            <div>
+              <label htmlFor="dispatch-remarks" className="text-sm font-medium text-foreground">
+                Notes <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <Textarea id="dispatch-remarks" className="mt-1.5" value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} />
+            </div>
+          </div>
+        )}
+        {step === "delivered" && (
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="deliver-proof" className="text-sm font-medium text-foreground">
+                Proof of delivery reference
+              </label>
+              <Input id="deliver-proof" className="mt-1.5" value={proof} onChange={(e) => setProof(e.target.value)} maxLength={200} placeholder="Signed delivery note or POD number" aria-required="true" />
+              <p className="mt-1 text-xs text-muted-foreground">Keep the signed delivery note: StockOut may ask for it.</p>
+            </div>
+            <div>
+              <label htmlFor="deliver-remarks" className="text-sm font-medium text-foreground">
+                Notes <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <Textarea id="deliver-remarks" className="mt-1.5" value={remarks} onChange={(e) => setRemarks(e.target.value)} maxLength={500} />
+            </div>
+          </div>
+        )}
         {error && open && (
           <p role="alert" className="mt-2 text-xs text-danger-soft-foreground">
             {error}
@@ -174,7 +256,7 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
   );
 }
 
-const EVIDENCE_LABEL: Record<string, string> = { STOCKOUT_DELIVERY_PROOF: "Delivery proof", BUYER_PICKUP_PROOF: "Collection record", INSPECTION_CHECKLIST: "Inspection checklist" };
+const EVIDENCE_LABEL: Record<string, string> = { DELIVERY_PROOF: "Delivery proof", POD: "Proof of delivery", STOCKOUT_DELIVERY_PROOF: "Delivery proof", BUYER_PICKUP_PROOF: "Collection record", INSPECTION_CHECKLIST: "Inspection checklist" };
 
 /** Read-only delivery evidence and buyer claims for one sub-order (seller or buyer source). */
 export function EvidenceAndClaims({ evidence, claims }: { evidence: { data?: OrderDeliveryEvidenceDto[]; isLoading: boolean; error: unknown }; claims: { data?: BuyerOrderClaimDto[]; isLoading: boolean; error: unknown } }) {

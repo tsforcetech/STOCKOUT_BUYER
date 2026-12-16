@@ -28,6 +28,26 @@ export const sellerFulfilmentService = {
       { status: "COLLECTED", proofReference: proofReference || null, remarks: remarks || null, expectedRowVersion: rowVersion },
       { query: { sellerId } },
     ),
+  /** BE-3 seller-managed delivery (SELLER_DELIVERY only). Carrier details are optional; the server records the time. */
+  dispatch: (sellerId: string, subOrderId: string, rowVersion: string, details: { carrierName?: string; trackingNumber?: string; dispatchReference?: string; remarks?: string } = {}) =>
+    http.post<SellerSubOrderDto>(
+      `/api/v1/seller/orders/${seg(subOrderId)}/dispatch`,
+      {
+        carrierName: details.carrierName || null,
+        trackingNumber: details.trackingNumber || null,
+        dispatchReference: details.dispatchReference || null,
+        remarks: details.remarks || null,
+        expectedRowVersion: rowVersion,
+      },
+      { query: { sellerId }, headers: ifMatch(rowVersion) },
+    ),
+  /** BE-3: delivered with proof (a proof reference and/or an uploaded file). */
+  deliver: (sellerId: string, subOrderId: string, rowVersion: string, proof: { proofReference?: string; fileAssetId?: string; remarks?: string }) =>
+    http.post<SellerSubOrderDto>(
+      `/api/v1/seller/orders/${seg(subOrderId)}/deliver`,
+      { evidenceType: "DELIVERY_PROOF", proofReference: proof.proofReference || null, fileAssetId: proof.fileAssetId || null, remarks: proof.remarks || null, expectedRowVersion: rowVersion },
+      { query: { sellerId }, headers: ifMatch(rowVersion) },
+    ),
   claims: (sellerId: string, subOrderId: string, signal?: AbortSignal) =>
     http.get<BuyerOrderClaimDto[]>(`/api/v1/seller/orders/${seg(subOrderId)}/claims`, { query: { sellerId }, signal }),
   evidence: (sellerId: string, subOrderId: string, signal?: AbortSignal) =>

@@ -74,6 +74,49 @@ describe("seller fulfilment (BD-ORDER-LIFECYCLE-01, gated)", () => {
   });
 });
 
+describe("BE-3 seller-managed delivery", () => {
+  const own = (over: Partial<SellerSubOrderDto> = {}) => sub({ deliveryMode: "SELLER_DELIVERY", fulfillmentMethod: "STOCKOUT_DELIVERY", ...over });
+
+  it("steps: dispatch first (no prepare), then delivered; nothing after delivery", () => {
+    expect(nextSellerStep(own())).toBe("dispatch");
+    expect(nextSellerStep(own({ status: "IN_FULFILLMENT", fulfillmentStatus: "PREPARING" }))).toBe("dispatch");
+    expect(nextSellerStep(own({ status: "IN_FULFILLMENT", fulfillmentStatus: "IN_TRANSIT" }))).toBe("delivered");
+    expect(nextSellerStep(own({ status: "IN_FULFILLMENT", fulfillmentStatus: "DELIVERED" }))).toBeNull();
+    // Platform delivery keeps the old steps.
+    expect(nextSellerStep(sub({ deliveryMode: "PLATFORM_ARRANGED_DELIVERY" }))).toBe("prepare");
+  });
+
+  it("Mark dispatched sends the carrier, tracking number, reference and rowVersion (body and If-Match)", async () => {
+    let req: { url: URL; body: unknown; ifMatch: string | null } | null = null;
+    mockFetch([{ method: "POST", path: `/api/v1/seller/orders/${SO1}/dispatch`, respond: ({ url, init, body }) => ((req = { url, body, ifMatch: new Headers(init.headers).get("If-Match") }), { body: own({ status: "IN_FULFILLMENT", fulfillmentStatus: "IN_TRANSIT" }) }) }]);
+    at(<SellerFulfilment sellerId={SELLER} sub={own()} />);
+    await userEvent.click(screen.getByRole("button", { name: /Mark dispatched/ }));
+    const dlg = await screen.findByRole("alertdialog");
+    await userEvent.type(within(dlg).getByLabelText(/Carrier/), "Own truck");
+    await userEvent.type(within(dlg).getByLabelText(/Tracking number/), "DXB-42");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Mark dispatched" }));
+    await waitFor(() => expect(req).not.toBeNull());
+    expect(req!.url.searchParams.get("sellerId")).toBe(SELLER);
+    expect(req!.ifMatch).toBe(`"${RV}"`);
+    expect(req!.body).toEqual({ carrierName: "Own truck", trackingNumber: "DXB-42", dispatchReference: null, remarks: null, expectedRowVersion: RV });
+  });
+
+  it("Mark delivered needs a proof reference; a 409 explains and reloads instead of retrying", async () => {
+    const posts: unknown[] = [];
+    mockFetch([{ method: "POST", path: `/api/v1/seller/orders/${SO1}/deliver`, respond: ({ body }) => (posts.push(body), { status: 409, body: { status: 409, code: "CONCURRENCY_CONFLICT" } }) }]);
+    at(<SellerFulfilment sellerId={SELLER} sub={own({ status: "IN_FULFILLMENT", fulfillmentStatus: "IN_TRANSIT" })} />);
+    await userEvent.click(screen.getByRole("button", { name: /Mark delivered/ }));
+    const dlg = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Mark delivered" }));
+    expect(await within(dlg).findByText(/Add the delivery proof reference/)).toBeInTheDocument();
+    expect(posts).toHaveLength(0);
+    await userEvent.type(within(dlg).getByLabelText(/Proof of delivery reference/), "POD-7781");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Mark delivered" }));
+    expect(await screen.findByText(/This order changed since you opened it/)).toBeInTheDocument();
+    expect(posts).toEqual([{ evidenceType: "DELIVERY_PROOF", proofReference: "POD-7781", fileAssetId: null, remarks: null, expectedRowVersion: RV }]);
+  });
+});
+
 describe("seller collection (handoff 1-5 Dec FE-03)", () => {
   it("Ready for collection sends the instructions, reference and rowVersion (max 256 characters)", async () => {
     let body: unknown = null;
