@@ -1,7 +1,8 @@
 /**
  * "Use your own Excel": the seller's sheet is matched to the StockOut import columns and converted into the
- * template the server reads. BulkImportService reads the "Products" sheet BY POSITION (columns 1–19, data from
- * row 2), so TARGETS must stay in exactly this order.
+ * template the server reads. BulkImportService reads columns 1–18 of the "Products" sheet BY POSITION (data from
+ * row 2), so TARGETS must stay in exactly this order. From column 19 on it finds columns by heading (BE-6:
+ * "Dynamic Attributes", "Key Features" and the dedicated spec columns), so those headings must keep their names.
  */
 
 import { rowAttributes, type AttributeDef } from "./attribute-mapping";
@@ -44,8 +45,11 @@ export const TARGETS: TargetField[] = [
   { key: "images", header: "Image References", label: "Image file names", kind: "text", synonyms: ["image", "images", "photo", "photos", "picture", "image file", "image name"] },
   { advanced: true, key: "cover", header: "Cover Image", label: "Cover image", kind: "text", synonyms: ["cover", "cover image", "main image", "main photo"] },
   { advanced: true, key: "attributes", header: "Dynamic Attributes (Key:Value)", label: "Attributes (Key:Value; …)", kind: "text", synonyms: ["attributes", "specs key value"] },
+  { key: "keyFeatures", header: "Key Features", label: "Key features (up to 8)", kind: "text", synonyms: ["key features", "features", "highlights", "key points", "selling points", "usp"] },
 ];
 export const TEMPLATE_HEADERS = TARGETS.map((t) => t.header);
+/** Columns the server reads by position; later ones (spec columns, Key Features, Dynamic Attributes) by heading. */
+const POSITIONAL_COLUMNS = 18;
 
 /** How one StockOut field gets its value. */
 export type FieldSource = { kind: "column"; col: number } | { kind: "fixed"; value: string } | { kind: "auto" } | { kind: "none" };
@@ -168,6 +172,15 @@ export interface ConvertOptions {
   };
 }
 
+/** Bullet or line lists ("• Low noise\n• R410A") become the server's "Low noise; R410A" (BE-6: Key Features split on ";"). */
+export function keyFeaturesCell(value: string): string {
+  return value
+    .split(/\r?\n|;|•|·/)
+    .map((f) => f.replace(/^\s*(?:[-*–]|\d{1,2}[.)])\s+/, "").trim())
+    .filter(Boolean)
+    .join("; ");
+}
+
 export interface ConvertedRow {
   sourceRow: number; // 1-based row number in the seller's sheet
   cells: (string | number)[];
@@ -193,7 +206,7 @@ export function convert(rows: Cell[][], headerRow: number, mapping: Mapping, opt
         if (id) raw = id;
         else notes.push(`Category "${text(raw)}" isn't a StockOut category`);
       }
-      const value = t.kind === "number" ? toNumber(raw) : t.kind === "date" ? toIsoDate(raw) : text(raw);
+      const value = t.kind === "number" ? toNumber(raw) : t.kind === "date" ? toIsoDate(raw) : t.key === "keyFeatures" ? keyFeaturesCell(text(raw)) : text(raw);
       if (t.required && (value === "" || value === null)) missing.push(t.label);
       if (t.kind === "number" && typeof value === "string" && value !== "") notes.push(`${t.label} "${value}" isn't a number`);
       return value;
@@ -281,12 +294,12 @@ export async function writeTemplate(rows: ConvertedRow[]): Promise<File> {
 }
 
 /**
- * Data rows in the "Products" sheet when the file is already the StockOut template (headings in row 1, in the
- * template's order); null otherwise. A template is uploaded as-is, without matching or conversion.
+ * Data rows in the "Products" sheet when the file is already the StockOut template (headings in row 1, the first
+ * 18 in the template's order; older 19-column and BE-6 30-column templates both qualify); null otherwise. A template is uploaded as-is, without matching or conversion.
  */
 export function templateRowCount(sheets: Sheet[]): number | null {
   const products = sheets.find((s) => s.name.trim().toLowerCase() === "products");
   const head = products?.rows[0] ?? [];
-  if (!products || TEMPLATE_HEADERS.some((h, i) => norm(head[i]) !== norm(h))) return null;
+  if (!products || TEMPLATE_HEADERS.slice(0, POSITIONAL_COLUMNS).some((h, i) => norm(head[i]) !== norm(h))) return null;
   return products.rows.slice(1).filter((r) => r?.some((c) => !isBlank(c))).length;
 }

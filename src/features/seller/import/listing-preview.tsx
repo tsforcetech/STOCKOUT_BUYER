@@ -13,7 +13,7 @@ import { splitRefs } from "./photo-check";
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const col = (key: string) => TARGETS.findIndex((t) => t.key === key);
-const C = { title: col("title"), category: col("category"), currency: col("currency"), price: col("price"), brand: col("brand"), condition: col("condition"), quantity: col("quantity"), unit: col("unit"), emirate: col("emirate"), city: col("city"), images: col("images"), attributes: col("attributes") };
+const C = { title: col("title"), category: col("category"), currency: col("currency"), price: col("price"), brand: col("brand"), condition: col("condition"), quantity: col("quantity"), unit: col("unit"), emirate: col("emirate"), city: col("city"), images: col("images"), attributes: col("attributes"), keyFeatures: col("keyFeatures") };
 
 export interface PreviewRow {
   sourceRow: number;
@@ -26,10 +26,16 @@ const pretty = (v: string) => (/^[A-Z0-9_]+$/.test(v) && v.includes("_") ? v.cha
 const num = (v: string | number | undefined) => (typeof v === "number" ? v : v && Number.isFinite(Number(v)) ? Number(v) : null);
 const fileName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
-/** The product details JSON written by the matching ({"code": "value"}); empty for anything else. */
+/** Product details: the JSON written by the matching ({"code": "value"}) or the seller's own "Key: Value; Key: Value". */
 function attributesOf(cell: string | number | undefined): [string, string][] {
   const s = String(cell ?? "").trim();
-  if (!s.startsWith("{")) return [];
+  if (!s.startsWith("{")) {
+    return s.split(";").flatMap((pair): [string, string][] => {
+      const at = pair.indexOf(":");
+      const [k, v] = [pair.slice(0, at).trim(), pair.slice(at + 1).trim()];
+      return at > 0 && k && v ? [[k, v]] : [];
+    });
+  }
   try {
     return Object.entries(JSON.parse(s) as Record<string, unknown>).map(([k, v]) => [k, String(v)]);
   } catch {
@@ -107,6 +113,7 @@ export function ListingPreview({
     return { label, value, chip };
   });
   const named = splitRefs(String(cells[C.images] ?? ""));
+  const features = String(cells[C.keyFeatures] ?? "").split(";").map((f) => f.trim()).filter(Boolean);
 
   return (
     <section className={cn("rounded-2xl bg-surface p-4 sm:p-5", className)} aria-label="How buyers will see it">
@@ -162,6 +169,16 @@ export function ListingPreview({
                     {chip}
                   </li>
                 ))}
+            </ul>
+          )}
+          {features.length > 0 && (
+            <ul className="mt-1 space-y-0.5 text-xs text-body" aria-label="Key features">
+              {features.slice(0, 3).map((f, i) => (
+                <li key={i} className="flex gap-1.5">
+                  <span className="mt-1.5 size-1 shrink-0 rounded-full bg-primary" aria-hidden />
+                  <span className="line-clamp-1">{f}</span>
+                </li>
+              ))}
             </ul>
           )}
           <div className="mt-2 flex flex-col gap-0.5 border-t border-border pt-2.5">

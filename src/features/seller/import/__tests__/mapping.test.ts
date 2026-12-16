@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import readExcelFile from "read-excel-file/universal";
-import { autoMap, headerSignature, loadSavedMapping, saveMapping, convert, readAs, detectHeaderRow, headersOf, TARGETS, TEMPLATE_HEADERS, toIsoDate, toNumber, writeTemplate, type Cell } from "../mapping";
+import { autoMap, headerSignature, loadSavedMapping, saveMapping, convert, readAs, detectHeaderRow, headersOf, TARGETS, TEMPLATE_HEADERS, keyFeaturesCell, templateRowCount, toIsoDate, toNumber, writeTemplate, type Cell } from "../mapping";
 
 // A typical stock ledger: a title row, the headings, then data with its own column names and formats.
 const LEDGER: Cell[][] = [
@@ -98,3 +98,26 @@ describe("own-sheet mapping", () => {
     localStorage.clear();
   });
 });
+
+describe("BE-6 template columns", () => {
+  it("writes Key Features after Dynamic Attributes, with bullet or line lists joined by ';'", () => {
+    expect(TEMPLATE_HEADERS.slice(18)).toEqual(["Dynamic Attributes (Key:Value)", "Key Features"]);
+    expect(keyFeaturesCell("• Low noise fan\n• R410A refrigerant\n\n- 3 year warranty")).toBe("Low noise fan; R410A refrigerant; 3 year warranty");
+    expect(keyFeaturesCell("1. Hot-dip galvanised; 2) BS 1387")).toBe("Hot-dip galvanised; BS 1387");
+    const rows: Cell[][] = [["Code", "Name", "Price", "Qty", "Unit", "Highlights"], ["A1", "FCU 600", 900, 4, "PCS", "Low noise\nR410A"]];
+    const mapping = autoMap(rows[0].map(String));
+    expect(mapping.keyFeatures).toEqual({ kind: "column", col: 5 });
+    const [row] = convert(rows, 0, mapping);
+    expect(row.cells[TEMPLATE_HEADERS.indexOf("Key Features")]).toBe("Low noise; R410A");
+  });
+
+  it("recognises both the 19-column and the 30-column StockOut template as-is", () => {
+    const first18 = TEMPLATE_HEADERS.slice(0, 18);
+    const be6 = [...first18, "Item Type", "Material", "Item Class", "Size 1", "Size 2", "Standard", "Country of Origin", "Warranty Months", "Purchased Year", "Certification", "Key Features", "Dynamic Attributes (Key: Value; Key: Value or JSON)"];
+    const data = ["S1", "T", "c", "", "", "", 1, "", "", "", 2, "PCS"];
+    expect(templateRowCount([{ name: "Products", rows: [be6, data] }])).toBe(1);
+    expect(templateRowCount([{ name: "Products", rows: [[...first18, "Dynamic Attributes"], data, []] }])).toBe(1);
+    expect(templateRowCount([{ name: "Products", rows: [["Item", "Price"], data] }])).toBeNull();
+  });
+});
+

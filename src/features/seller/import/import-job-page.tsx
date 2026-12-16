@@ -425,11 +425,17 @@ function RowLine({ jobId, row }: { jobId: string; row: BulkImportRowPreviewDto }
           SKU {row.sellerSku || "—"}
           {category ? ` · ${category.path.join(" › ")}` : row.categoryCode ? ` · ${row.categoryCode}` : ""}
         </p>
+        {!!row.keyFeatures?.length && (
+          <p className="mt-0.5 line-clamp-1 text-xs text-body" title={row.keyFeatures.join("; ")}>
+            {row.keyFeatures.slice(0, 3).join(" · ")}
+            {row.keyFeatures.length > 3 ? ` · +${row.keyFeatures.length - 3} more` : ""}
+          </p>
+        )}
         {messages.length > 0 && (
           <ul className="mt-1 space-y-0.5 text-xs">
             {messages.map((m, i) => (
               <li key={`${m.code}-${i}`} className={m.kind === "error" ? "text-danger" : "text-warning-soft-foreground"}>
-                {m.field ? <span className="font-medium">{m.field}: </span> : null}
+                {m.column || m.field ? <span className="font-medium">{m.column || m.field}: </span> : null}
                 {m.message || m.code}
               </li>
             ))}

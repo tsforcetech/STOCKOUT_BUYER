@@ -72,6 +72,9 @@ export interface BulkImportErrorDto {
   code: string;
   field: string;
   message: string;
+  /** BE-6: sheet row and column heading the message is about. */
+  rowNumber?: number | null;
+  column?: string | null;
 }
 
 export interface BulkImportLocationDto {
@@ -102,6 +105,8 @@ export interface BulkImportRowPreviewDto {
   coverImageRef: string | null;
   imageReferences: string[];
   attributes: Record<string, string>;
+  /** BE-6: parsed from the Key Features column (";"-separated). */
+  keyFeatures?: string[] | null;
   errors: BulkImportErrorDto[];
   warnings: BulkImportErrorDto[];
   createdListingId: Guid | null;
