@@ -407,6 +407,8 @@ export interface LocationDto {
 export interface CreateListingDraftRequest {
   categoryId: Guid;
   title: string;
+  /** BE-1: ordered plain-text points (max 8, 3–120 chars each). Omitted = keep the saved list; [] clears it. */
+  keyFeatures?: string[] | null;
   pricingMode: PricingMode;
   currency: string;
   description?: string | null;
@@ -444,6 +446,8 @@ export interface CreateListingDraftResponse {
 export interface UpdateListingDraftRequest {
   title: string;
   description: string | null;
+  /** BE-1: ordered plain-text points (max 8, 3–120 chars each). Omitted = keep the saved list; [] clears it. */
+  keyFeatures?: string[] | null;
   categoryId: Guid;
   pricingMode: PricingMode;
   currency: string;
@@ -475,6 +479,8 @@ export interface UpdateListingDraftResponse {
 
 /** C# ListingVersionDto (no version status, no timestamps). */
 export interface ListingVersionDto {
+  /** BE-1: ordered key features (all values, for the seller and the review diff). Older API versions omit it. */
+  keyFeatures?: string[];
   listingVersionId: Guid;
   versionNumber: number;
   /** R3-A: snapshotted from the category when the version was created. */
@@ -528,6 +534,8 @@ export interface SellerListingListQuery {
 
 /** C# SellerListingListItemResponse. title/categoryId from draft version, else published version. */
 export interface SellerListingListItemResponse {
+  /** BE-1. Older API versions omit it. */
+  keyFeatures?: string[];
   listingId: Guid;
   /** R3-A: the current version's physical-inspection flag. */
   requiresPhysicalInspection?: boolean;
@@ -679,6 +687,8 @@ export interface ListingValidationErrorResponse {
   field: string;
   attributeDefinitionId: Guid | null;
   message: string;
+  /** Position in a list field (e.g. keyFeatures[2] → 2). */
+  index?: number | null;
 }
 
 /** C# ValidateListingResponse. POST .../validate (advisory; submit does not run it). */
@@ -974,6 +984,8 @@ export interface PublicListingAttributeDetailDto {
 
 /** C# PublicListingDetailResponse (HTTP 200, bare). */
 export interface PublicListingDetailResponse {
+  /** BE-1: the approved key features, in the seller's order. Older API versions omit it. */
+  keyFeatures?: string[];
   listingId: Guid;
   listingVersionId: Guid; // == publishedVersionId
   publishedVersionId: Guid;
@@ -1035,7 +1047,11 @@ export interface PublicListingDetailResponse {
 /** C# PublicListingDocumentDto. */
 export interface PublicListingDocumentDto {
   fileAssetId: Guid;
-  cdnUrl: string;
+  /** C# DownloadUrl: "/api/v1/files/{id}/download", served signed-out for published listings. */
+  downloadUrl?: string;
+  /** Older name, kept for responses that still send it. */
+  cdnUrl?: string;
+  /** DATASHEET, CATALOGUE, CERTIFICATE, TEST_REPORT, WARRANTY_CARD or OTHER (older listings may hold a label). */
   documentType: string | null;
   displayOrder: number;
 }

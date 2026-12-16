@@ -8,6 +8,7 @@ import { ListingImage } from "@/components/common/listing-image";
 import { formatMoney, timeAgo } from "@/lib/utils/format";
 import type { ListingSearchCard } from "@/api/types/search";
 import { SellerTick, VerifiedTag } from "./verified-tag";
+import { KeyFeatureList } from "./key-feature-list";
 import { attributeDisplayValue } from "../lib/attribute-value";
 import { listingPath, listingPlace } from "@/lib/seo/site";
 import { QuickAddToCart, cartListingFromCard } from "@/features/cart/add-to-cart";
@@ -110,6 +111,8 @@ export function ListingCard({ item }: { item: ListingSearchCard }) {
                 </li>
               ))}
             </ul>
+          {/* Search returns the first three key features. */}
+          <KeyFeatureList features={item.keyFeatures?.slice(0, 3)} compact className="mt-1" />
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
             <span className="truncate">{sellerLabel(item.seller.sellerId)}</span>
             {item.seller.isVerified && <SellerTick />}

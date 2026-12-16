@@ -189,6 +189,8 @@ export interface SearchCardAttribute {
 
 /** C# ListingSearchCardDto. pricingMode is a free string from catalog (default "FIXED_PRICE"). */
 export interface ListingSearchCard {
+  /** BE-1: the first three key features. Older API versions omit it. */
+  keyFeatures?: string[];
   listingId: Guid;
   publishedVersionId: Guid;
   versionNumber: number;

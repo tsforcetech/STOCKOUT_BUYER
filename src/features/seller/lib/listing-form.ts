@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { PRICING_MODES, SELLER_LISTING_LIMITS as L, type CreateListingDraftRequest, type ListingVersionDto } from "@/api/types/seller-listings";
 import { decimalPattern, isoToDateInput } from "./listing";
+import { keyFeatureErrors, keyFeaturesPayload } from "@/features/listings/lib/key-features";
 
 /** Core listing fields (create L1 / update L4). Strings in the form; converted to the API shape on submit. */
 export const listingFormSchema = z
   .object({
     title: z.string().trim().min(1, "Enter a title.").max(L.TITLE_MAX_LENGTH, `Use ${L.TITLE_MAX_LENGTH} characters or fewer.`),
     description: z.string(),
+    // BE-1: editor rows (blank rows are dropped on save).
+    keyFeatures: z.array(z.string()),
     pricingMode: z.enum(PRICING_MODES),
     currency: z
       .string()
@@ -36,6 +39,9 @@ export const listingFormSchema = z
     collectionInstructions: z.string().max(500, "Use 500 characters or fewer."),
   })
   .superRefine((v, ctx) => {
+    const kf = keyFeatureErrors(v.keyFeatures);
+    if (kf.list) ctx.addIssue({ code: "custom", path: ["keyFeatures"], message: kf.list });
+    for (const [i, message] of Object.entries(kf.rows)) ctx.addIssue({ code: "custom", path: ["keyFeatures", Number(i)], message });
     if (v.compareAtPrice && Number(v.compareAtPrice) <= Number(v.basePrice || 0))
       ctx.addIssue({ code: "custom", path: ["compareAtPrice"], message: "The compare-at price must be higher than the price." });
     if (v.minOrderQty && Number(v.minOrderQty) <= 0) ctx.addIssue({ code: "custom", path: ["minOrderQty"], message: "The minimum order must be above 0." });
@@ -55,7 +61,7 @@ export const listingFormSchema = z
 
 export type ListingFormValues = z.infer<typeof listingFormSchema>;
 
-export const LISTING_FORM_FIELDS = ["title", "description", "pricingMode", "currency", "basePrice", "brandId", "conditionId", "gradeId", "quantityUnitId", "countryCode", "stateOrEmirate", "city", "expiresAt", "compareAtPrice", "minOrderQty", "weightPerUnitKg", "lengthCm", "widthCm", "heightCm", "deliveryEligible", "selfCollectionEligible", "collectionInstructions"] as const;
+export const LISTING_FORM_FIELDS = ["title", "description", "keyFeatures", "pricingMode", "currency", "basePrice", "brandId", "conditionId", "gradeId", "quantityUnitId", "countryCode", "stateOrEmirate", "city", "expiresAt", "compareAtPrice", "minOrderQty", "weightPerUnitKg", "lengthCm", "widthCm", "heightCm", "deliveryEligible", "selfCollectionEligible", "collectionInstructions"] as const;
 
 const text = (n: number | null | undefined) => (n == null ? "" : String(n));
 const dec = (t: string) => (t.trim() === "" ? null : Number(t));
@@ -66,6 +72,7 @@ export function emptyListingForm(currency: string, quantityUnitId: string | null
   return {
     title: "",
     description: "",
+    keyFeatures: [],
     pricingMode: "FIXED_PRICE",
     currency,
     basePrice: "",
@@ -85,6 +92,7 @@ export function listingFormFromVersion(v: ListingVersionDto, expiresAtUtc: strin
   return {
     title: v.title,
     description: v.description ?? "",
+    keyFeatures: [...(v.keyFeatures ?? [])],
     pricingMode: v.pricingMode,
     currency: v.currency,
     basePrice: String(v.basePrice),
@@ -116,6 +124,8 @@ export function listingPayload(v: ListingFormValues, categoryId: string): Requir
     categoryId,
     title: v.title.trim(),
     description: v.description.trim() || null,
+    // A full PUT: the current list is always sent ([] clears it), so nothing is dropped by accident.
+    keyFeatures: keyFeaturesPayload(v.keyFeatures),
     pricingMode: v.pricingMode,
     currency: v.currency.toUpperCase(),
     basePrice: Number(v.basePrice),

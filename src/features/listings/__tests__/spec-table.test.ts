@@ -46,4 +46,17 @@ describe("listingSpecGroups", () => {
     expect(groups.find((g) => g.title === "More specifications")?.rows.map((r) => r.label)).toEqual(["Pressure rating"]);
     expect(groups.find((g) => g.title === "Documents")?.rows[0].links?.[0].href).toBe("https://cdn/c.pdf");
   });
+
+  it("uses the BE-2 document codes and the downloadUrl the API sends", () => {
+    const l = { ...base, documents: [
+      { fileAssetId: "d3", downloadUrl: "/api/v1/files/d3/download", documentType: "CATALOGUE", displayOrder: 1 },
+      { fileAssetId: "d4", downloadUrl: "/api/v1/files/d4/download", documentType: "TEST_REPORT", displayOrder: 2 },
+      { fileAssetId: "d5", downloadUrl: "/api/v1/files/d5/download", documentType: "MSDS", displayOrder: 3 },
+    ] } as unknown as PublicListingDetailResponse;
+    const groups = listingSpecGroups(l);
+    const sheet = groups[0].rows.find((r) => r.label === "Datasheet / Catalogue")!;
+    expect(sheet.links?.map((x) => x.label)).toEqual(["Catalogue 1 (download)", "Datasheet 2 (download)"]);
+    expect(sheet.links?.[0].href).toMatch(/\/api\/v1\/files\/d3\/download$/);
+    expect(groups.find((g) => g.title === "Documents")?.rows.map((r) => r.label)).toEqual(["Test report"]);
+  });
 });

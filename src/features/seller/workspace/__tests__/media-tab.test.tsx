@@ -42,7 +42,7 @@ describe("MediaTab without a draft", () => {
     expect(await screen.findByRole("heading", { name: /Photos/ })).toBeInTheDocument();
     expect(screen.getByText("(2/10)")).toBeInTheDocument();
     expect(screen.getByText("Primary")).toBeInTheDocument();
-    expect(screen.getByText("Test certificate")).toBeInTheDocument();
+    expect(screen.getByText("Certificate")).toBeInTheDocument(); // the older label "Test certificate" maps to CERTIFICATE
     expect(screen.getByText(/can only be changed on a draft/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove|Make primary|Move/ })).not.toBeInTheDocument();
     expect(calls.some((c) => c.url.pathname.startsWith("/api/v1/catalog/listings"))).toBe(false);

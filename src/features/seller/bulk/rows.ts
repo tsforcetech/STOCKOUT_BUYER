@@ -5,7 +5,7 @@ import { parseCsv } from "./csv";
 
 /** Template columns, in template order. */
 
-type L4Field = "compareAtPrice" | "minOrderQty" | "weightPerUnitKg" | "lengthCm" | "widthCm" | "heightCm" | "selfCollectionEligible" | "deliveryEligible" | "collectionInstructions";
+type L4Field = "compareAtPrice" | "minOrderQty" | "weightPerUnitKg" | "lengthCm" | "widthCm" | "heightCm" | "selfCollectionEligible" | "deliveryEligible" | "collectionInstructions" | "keyFeatures";
 export const BULK_COLUMNS = ["title", "category", "description", "price", "currency", "quantity", "unit", "condition", "emirate", "city", "image_file"] as const;
 export type BulkColumn = (typeof BULK_COLUMNS)[number];
 export const REQUIRED_COLUMNS: readonly BulkColumn[] = ["title", "category", "price", "quantity"];

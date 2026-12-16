@@ -11,6 +11,8 @@ import { PRICING_MODE_LABELS } from "../lib/listing";
 import { listingFormSchema, listingPayload, type ListingFormValues } from "../lib/listing-form";
 import { useListingRequirements } from "../lib/queries";
 import { Notice } from "./notice";
+import { KeyFeaturesField } from "./key-features-field";
+import { serverKeyFeatureErrors } from "@/features/listings/lib/key-features";
 
 /** API error code → form field it belongs to. */
 const CODE_FIELD: Record<string, Path<ListingFormValues>> = {
@@ -51,10 +53,11 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
   const form = useForm<ListingFormValues>({ resolver: zodResolver(listingFormSchema), defaultValues });
   const req = useListingRequirements(categoryId);
   const errors = form.formState.errors;
-  const [conditionId, pricingMode, basePrice, expiresAt, brandId, quantityUnitId, collectionInstructions] = useWatch({
+  const [conditionId, pricingMode, basePrice, expiresAt, brandId, quantityUnitId, collectionInstructions, keyFeatures] = useWatch({
     control: form.control,
-    name: ["conditionId", "pricingMode", "basePrice", "expiresAt", "brandId", "quantityUnitId", "collectionInstructions"],
+    name: ["conditionId", "pricingMode", "basePrice", "expiresAt", "brandId", "quantityUnitId", "collectionInstructions", "keyFeatures"],
   });
+  const kfErrors = errors.keyFeatures as unknown as (Record<number, { message?: string }> & { message?: string; root?: { message?: string } }) | undefined;
 
   const brands = (req.data?.brands ?? []).map((b) => ({ id: b.brandId, label: b.name }));
   const conditionRules = req.data?.conditionRules;
@@ -82,6 +85,12 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
       await onSubmit(listingPayload(values, categoryId));
       form.reset(values);
     } catch (error) {
+      const kf = serverKeyFeatureErrors(error, values.keyFeatures);
+      if (kf) {
+        for (const [i, message] of Object.entries(kf.rows)) form.setError(`keyFeatures.${Number(i)}`, { type: "server", message });
+        if (kf.list) form.setError("keyFeatures", { type: "server", message: kf.list });
+        return;
+      }
       const field = CODE_FIELD[errorCode(error) ?? ""];
       if (field) form.setError(field, { type: "server", message: sellerErrorMessage(error) });
       else setFormError(sellerErrorMessage(error));
@@ -119,6 +128,15 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
           <FormField label="Description" htmlFor="description" error={errors.description?.message} hint="Condition, packaging, specs, pickup details." className="sm:col-span-2">
             <Textarea rows={5} {...form.register("description")} />
           </FormField>
+          <div className="sm:col-span-2">
+            <KeyFeaturesField
+              value={keyFeatures ?? []}
+              disabled={readOnly || form.formState.isSubmitting}
+              errors={Object.fromEntries(Object.entries(kfErrors ?? {}).flatMap(([k, v]) => (/^\d+$/.test(k) ? [[Number(k), (v as { message?: string })?.message]] : [])))}
+              listError={kfErrors?.message ?? kfErrors?.root?.message}
+              onChange={(next) => form.setValue("keyFeatures", next, { shouldDirty: true, shouldValidate: form.formState.isSubmitted })}
+            />
+          </div>
         </div>
 
         <section aria-labelledby="pricing-heading" className="space-y-4">

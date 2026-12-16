@@ -37,6 +37,7 @@ import { ListingSafetyTips } from "./components/listing-safety-tips";
 import { ListingMobileBar } from "./components/listing-mobile-bar";
 import { VerifiedTag } from "./components/verified-tag";
 import { listingSpecGroups, SpecTable } from "./components/spec-table";
+import { KeyFeatureList } from "./components/key-feature-list";
 
 function sortedImages(l: PublicListingDetailResponse) {
   if (l.galleryImages.length) return [...l.galleryImages].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.displayOrder - b.displayOrder);
@@ -236,6 +237,8 @@ export default function ListingDetailPage() {
                 </s>
               )}
             </p>
+
+            <KeyFeatureList features={l.keyFeatures} className="mt-4" />
 
             <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
               <div className="min-w-0 rounded-xl bg-cream-strong p-3">

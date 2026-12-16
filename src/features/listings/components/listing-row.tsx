@@ -12,6 +12,7 @@ import { formatMoney, humanize, timeAgo } from "@/lib/utils/format";
 import type { ListingSearchCard } from "@/api/types/search";
 import { SellerTick, VerifiedTag } from "./verified-tag";
 import { BrandLine } from "./listing-card";
+import { KeyFeatureList } from "./key-feature-list";
 import { attributeDisplayValue } from "../lib/attribute-value";
 import { listingPath, listingPlace } from "@/lib/seo/site";
 
@@ -74,6 +75,7 @@ export function ListingRow({ item }: { item: ListingSearchCard }) {
               {item.title}
             </Link>
           </h3>
+          <KeyFeatureList features={item.keyFeatures?.slice(0, 3)} compact className="hidden sm:block" />
           <p className="flex min-w-0 items-center gap-1 text-xs text-body">
             <span className="truncate">{sellerLabel(item.seller.sellerId)}</span>
             {item.seller.isVerified && <SellerTick />}

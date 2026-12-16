@@ -44,7 +44,7 @@ function check(file: File, mediaType: ListingMediaType): string | null {
 /** Upload (files service) → attach (listing media). Failed attaches keep the uploaded file id for retry. */
 export function MediaUploader({ disabled, attach, imageSlots, documentSlots }: Props) {
   const [items, setItems] = React.useState<UploadItem[]>([]);
-  const [docType, setDocType] = React.useState<string>(LISTING_DOCUMENT_TYPES[0]);
+  const [docType, setDocType] = React.useState<string>(LISTING_DOCUMENT_TYPES[0].code);
   const [docFile, setDocFile] = React.useState<File | null>(null);
   const [localError, setLocalError] = React.useState<string | null>(null);
   const docInput = React.useRef<HTMLInputElement>(null);
@@ -134,8 +134,8 @@ export function MediaUploader({ disabled, attach, imageSlots, documentSlots }: P
             <FormField label="Document type" htmlFor="listingDocType" className="min-w-0 flex-1">
               <NativeSelect value={docType} disabled={disabled} onChange={(e) => setDocType(e.target.value)}>
                 {LISTING_DOCUMENT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                  <option key={t.code} value={t.code}>
+                    {t.label}
                   </option>
                 ))}
               </NativeSelect>
@@ -147,7 +147,7 @@ export function MediaUploader({ disabled, attach, imageSlots, documentSlots }: P
                 if (!docFile) return;
                 enqueue([docFile], "DOCUMENT", docType.trim() || null);
                 setDocFile(null);
-                setDocType(LISTING_DOCUMENT_TYPES[0]);
+                setDocType(LISTING_DOCUMENT_TYPES[0].code);
                 if (docInput.current) docInput.current.value = "";
               }}
             >

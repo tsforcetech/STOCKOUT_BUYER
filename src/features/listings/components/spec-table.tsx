@@ -1,7 +1,7 @@
 import type { PublicListingDetailResponse } from "@/api/types/seller-listings";
 import { formatDate, formatNumber, humanize } from "@/lib/utils/format";
 import { attributeDisplayValue } from "../lib/attribute-value";
-import { isDatasheet } from "../lib/listing-documents";
+import { documentTypeLabel, isDatasheet } from "../lib/listing-documents";
 import { assetUrl } from "@/components/common/listing-image";
 
 export interface SpecRow {
@@ -90,7 +90,10 @@ export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
   const docs = [...(l.documents ?? [])].sort((a, b) => a.displayOrder - b.displayOrder);
   const sheets = docs.filter((d) => isDatasheet(d.documentType));
   const otherDocs = docs.filter((d) => !isDatasheet(d.documentType));
-  const link = (d: (typeof docs)[number], i: number, all: typeof docs) => ({ label: `${d.documentType || "Document"}${all.length > 1 ? ` ${i + 1}` : ""} (download)`, href: assetUrl(d.cdnUrl) ?? d.cdnUrl });
+  const link = (d: (typeof docs)[number], i: number, all: typeof docs) => {
+    const url = d.downloadUrl || d.cdnUrl || `/api/v1/files/${d.fileAssetId}/download`;
+    return { label: `${documentTypeLabel(d.documentType)}${all.length > 1 ? ` ${i + 1}` : ""} (download)`, href: assetUrl(url) ?? url };
+  };
   const sheetRows = SHEET.map((r) => requiredRow(r.label, r.value(l)));
   // "Datasheet / Catalogue" sits after Certification, before Location (Specifications.docx order).
   sheetRows.splice(sheetRows.length - 1, 0, sheets.length
@@ -99,7 +102,7 @@ export function listingSpecGroups(l: PublicListingDetailResponse): SpecGroup[] {
 
   const groups: SpecGroup[] = [
     { title: "Specifications", rows: sheetRows },
-    { title: "Documents", rows: otherDocs.map((d, i) => ({ label: d.documentType || "Document", value: "", links: [link(d, i, [d])] })) },
+    { title: "Documents", rows: otherDocs.map((d, i) => ({ label: documentTypeLabel(d.documentType), value: "", links: [link(d, i, [d])] })) },
     {
       title: "More specifications",
       rows: (l.attributes ?? [])

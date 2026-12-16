@@ -1,3 +1,4 @@
+import { documentTypeLabel } from "@/features/listings/lib/listing-documents";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -154,7 +155,7 @@ export function MediaTab({ sellerId, listing }: { sellerId: string; listing: Lis
             {docs.map((d) => (
               <li key={d.fileAssetId} className="flex items-center gap-3 px-4 py-3">
                 <FileTextIcon className="size-5 shrink-0" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-sm">{d.documentType || "Document"}</span>
+                <span className="min-w-0 flex-1 truncate text-sm">{documentTypeLabel(d.documentType)}</span>
                 <FileDownloadAction fileId={d.fileAssetId} label="Open document" />
                 {can.canMutateMedia && (
                   <RowAction label="Remove" tone="danger" disabled={!editable} onClick={() => setToDelete(d)}>
