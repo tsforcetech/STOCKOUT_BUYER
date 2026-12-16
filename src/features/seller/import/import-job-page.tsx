@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowClockwiseIcon, CheckCircleIcon, DownloadSimpleIcon, FileXlsIcon, FileZipIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
@@ -50,6 +50,7 @@ export default function SellerImportJobPage() {
 
 function JobView({ sellerId, jobId }: { sellerId: string; jobId: string }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const results = useQuery({ queryKey: importKeys.results(sellerId, jobId), queryFn: ({ signal }) => bulkImportService.results(sellerId, jobId, signal) });
   const status = results.data?.status ?? "";
   const working = BULK_WORKING_STATUSES.includes(status);
@@ -98,7 +99,25 @@ function JobView({ sellerId, jobId }: { sellerId: string; jobId: string }) {
         }
       />
       {/* Finished imports show every step done. */}
-      <Stepper steps={IMPORT_STEPS} current={["COMPLETED", "PARTIALLY_COMPLETED"].includes(r.status) ? IMPORT_STEPS.length + 1 : IMPORT_STEPS.length} />
+      <Stepper
+        steps={IMPORT_STEPS}
+        current={["COMPLETED", "PARTIALLY_COMPLETED"].includes(r.status) ? IMPORT_STEPS.length + 1 : IMPORT_STEPS.length}
+        // Until drafts are created, each finished step can be changed: a new list, the matching, or the photos.
+        onStepClick={
+          REPLACEABLE_STATUSES.includes(r.status)
+            ? (n) => {
+                const replace = `/seller/listings/import?replace=${encodeURIComponent(r.jobId)}`;
+                if (n === 1) navigate(replace);
+                else if (n === 2) navigate(localSource(r.jobId) ? `${replace}&rematch=1` : replace);
+                else {
+                  const photos = document.getElementById("replace-photos");
+                  photos?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+                  photos?.focus({ preventScroll: true });
+                }
+              }
+            : undefined
+        }
+      />
       <Summary r={r} />
       {working && (
         <SectionCard>
@@ -533,7 +552,7 @@ function ReplaceFiles({ sellerId, r, onChanged }: { sellerId: string; r: BulkImp
             <FileXlsIcon /> Replace spreadsheet
           </Link>
         </Button>
-        <Button variant="secondary" onClick={() => input.current?.click()} loading={busy !== null}>
+        <Button id="replace-photos" variant="secondary" onClick={() => input.current?.click()} loading={busy !== null}>
           <FileZipIcon /> {busy === "upload" ? "Uploading photos…" : busy === "check" ? "Checking rows…" : "Replace photos (ZIP)"}
         </Button>
         <input ref={input} type="file" accept=".zip" className="sr-only" aria-label="New photos ZIP" onChange={(e) => void replaceZip(e.target.files?.[0])} tabIndex={-1} />

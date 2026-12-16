@@ -574,6 +574,17 @@ describe("E2 bulk import", () => {
       await waitFor(() => expect(log).toEqual(["create", "excel:stockout_import_from_your_sheet.xlsx", "validate", "excel:stockout_import_from_your_sheet.xlsx", "validate"]));
     });
 
+    it("the step bar on the results page goes back to a finished step", async () => {
+      setup(jobRoutes([]));
+      const user = userEvent.setup({ applyAccept: false });
+      const { router } = renderWithApp(routes, `/seller/listings/import/${JOB}`);
+      await user.click(await screen.findByRole("button", { name: /Photos \(done, go back to this step\)/ }));
+      expect(screen.getByRole("button", { name: /Replace photos/ })).toHaveFocus();
+      await user.click(screen.getByRole("button", { name: /Upload your list \(done, go back to this step\)/ }));
+      expect(await screen.findByRole("heading", { name: "Replace spreadsheet" })).toBeInTheDocument();
+      expect(router.state.location.search).toBe(`?replace=${JOB}`); // a new list for the same import
+    });
+
     it("is not offered once drafts were created", async () => {
       setup(jobRoutes([], "COMPLETED"));
       renderWithApp(routes, `/seller/listings/import/${JOB}`);
