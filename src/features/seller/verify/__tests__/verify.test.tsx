@@ -84,6 +84,14 @@ describe("seller verification steps", () => {
     expect(router.state.location.pathname).toBe("/seller/verify");
   });
 
+  it("lets the owner of a suspended, never-verified seller finish verification (admin approves, then reinstates)", async () => {
+    setup({ seller: seller({ status: "SUSPENDED" }), docs: [], context: { status: "SUSPENDED" } });
+    const { router } = renderWithApp(routes, "/seller");
+    expect(await screen.findByRole("heading", { name: "Company and trade licence" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/seller/verify");
+    expect(screen.queryByText(/Only the owner of the seller account can complete verification/)).not.toBeInTheDocument();
+  });
+
   it("lets a verified seller use the dashboard", async () => {
     setup({ seller: seller({ onboardingStatus: "COMPLETED", verificationStatus: "VERIFIED" }), docs: [], context: { onboardingStatus: "COMPLETED", verificationStatus: "VERIFIED" } }, [
       { method: "GET", path: /\/listings$/, respond: () => ({ body: { items: [], totalCount: 0, page: 1, pageSize: 20 } }) },

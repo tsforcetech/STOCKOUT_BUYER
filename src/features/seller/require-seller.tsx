@@ -39,7 +39,7 @@ export function RequireSeller({ children }: { children?: React.ReactNode }) {
 const ALLOWED_BEFORE_VERIFICATION = ["/seller/verify", "/seller/profile", "/seller/security", "/seller/privacy"];
 
 export function needsVerification(s: { isOwner: boolean; status: string; onboardingStatus: string; verificationStatus: string }): boolean {
-  return s.isOwner && s.status === "ACTIVE" && (s.onboardingStatus === "DRAFT" || s.verificationStatus === "REJECTED");
+  return s.isOwner && (s.status === "ACTIVE" || s.status === "SUSPENDED") && (s.onboardingStatus === "DRAFT" || s.verificationStatus === "REJECTED");
 }
 
 export default RequireSeller;

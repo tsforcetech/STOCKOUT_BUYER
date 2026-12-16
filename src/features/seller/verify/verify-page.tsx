@@ -80,11 +80,13 @@ function VerifyContent() {
       </div>
     );
   }
-  if (!(context.isOwner && context.status === "ACTIVE")) {
+  // A suspended seller who never finished verification must still be able to submit it: the admin can only approve
+  // KYC (and then reinstate) after the seller submits. The backend accepts submit for suspended sellers.
+  if (!(context.isOwner && (context.status === "ACTIVE" || context.status === "SUSPENDED"))) {
     return (
       <div className="space-y-4">
         {header}
-        <Notice tone="warning">Only the owner of an active seller account can complete verification.</Notice>
+        <Notice tone="warning">Only the owner of the seller account can complete verification.</Notice>
       </div>
     );
   }

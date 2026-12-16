@@ -51,9 +51,11 @@ export default function SellerBusinessPage() {
   const [confirmSubmit, setConfirmSubmit] = React.useState(false);
 
   const seller = account.data;
-  const ownerActive = context.isOwner && context.status === "ACTIVE";
+  // A suspended owner can still finish verification: the admin can only approve KYC (and then reinstate) after a
+  // submission, and the backend accepts documents and submit for suspended sellers.
+  const ownerActive = context.isOwner && (context.status === "ACTIVE" || context.status === "SUSPENDED");
   const docCount = docs.data?.length ?? 0;
-  const canSubmit = !!seller && (seller.onboardingStatus === "DRAFT" || seller.verificationStatus === "REJECTED") && seller.status === "ACTIVE";
+  const canSubmit = !!seller && (seller.onboardingStatus === "DRAFT" || seller.verificationStatus === "REJECTED") && (seller.status === "ACTIVE" || seller.status === "SUSPENDED");
   const licence = seller ? licenceProblem(seller) : null;
   // Older deployments don't report completeness; then at least one document is required, as before.
   const docsComplete = seller?.mandatoryDocumentsComplete ?? docCount > 0;
@@ -129,7 +131,7 @@ export default function SellerBusinessPage() {
               </div>
               {!ownerActive && (
                 <Notice tone="warning" className="mb-4">
-                  Only the owner of an active seller account can view or change documents.
+                  Only the owner of this seller account can view or change documents.
                 </Notice>
               )}
               <DocumentsTable sellerId={sellerId} canDelete={ownerActive} emptyAction={addButton} />
@@ -160,8 +162,8 @@ export default function SellerBusinessPage() {
                   </>
                 ) : (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {seller.status !== "ACTIVE"
-                      ? "Suspended accounts can't be submitted for review."
+                    {seller.status === "SUSPENDED"
+                      ? "Your account is suspended. Our team reviews your submission and can reinstate the account once verification is approved."
                       : "Your submission is with our team. You can't withdraw it, but you can still add documents if asked."}
                   </p>
                 )}
