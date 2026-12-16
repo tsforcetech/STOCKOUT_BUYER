@@ -32,6 +32,7 @@ import { useAuthDialog } from "@/features/auth/auth-dialog";
 import { SELLER_ONBOARDING_PATH, SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 import { useTheme } from "@/app/providers/theme";
 import { useCart } from "@/lib/cart/cart-context";
+import { HEADER_ICON_BTN, HEADER_ICON_BTN_ACTIVE, HEADER_PILL } from "./header-styles";
 import { useFavorites } from "@/lib/favorites/favorites-context";
 import { useSellerMode } from "@/lib/seller/seller-context";
 import { catalogService } from "@/services/catalog.service";
@@ -180,8 +181,8 @@ function SavedButton() {
       aria-label={n ? `Saved listings, ${n}` : "Saved listings"}
       className={({ isActive }) =>
         cn(
-          "relative flex size-10 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-foreground transition-colors hover:border-foreground",
-          isActive && "border-foreground",
+          HEADER_ICON_BTN,
+          isActive && HEADER_ICON_BTN_ACTIVE,
         )
       }
     >
@@ -210,7 +211,7 @@ function CartButton() {
       aria-label={
         count ? `Cart, ${count} item${count === 1 ? "" : "s"}` : "Cart"
       }
-      className="relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-foreground transition-colors hover:border-foreground"
+      className={HEADER_ICON_BTN}
     >
       <ShoppingCartSimpleIcon className="size-5" />
       {count > 0 && (
@@ -230,7 +231,7 @@ function CartButton() {
 function LoginButton() {
   const { openAuth } = useAuthDialog();
   return (
-    <Button size="sm" className="h-10 px-6" onClick={() => openAuth()}>
+    <Button className={HEADER_PILL} onClick={() => openAuth()}>
       Log in
     </Button>
   );
@@ -242,9 +243,8 @@ function RegisterButton({ className }: { className?: string }) {
   const navigate = useNavigate();
   return (
     <Button
-      size="sm"
       variant="secondary"
-      className={cn("h-10 px-5", className)}
+      className={cn(HEADER_PILL, "rounded-full border-secondary-border", className)}
       onClick={() => openAuth({ mode: "register", reason: SELLER_SIGNUP_REASON, onSuccess: () => navigate(SELLER_ONBOARDING_PATH) })}
     >
       Register
@@ -269,11 +269,11 @@ function SellerEntry({ compact = false }: { compact?: boolean }) {
       to={target.to}
       onClick={guardLink(target.to, SELLER_SIGNUP_REASON, "register")}
       className={cn(
-        "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3 font-heading text-[15px] font-bold text-foreground transition-colors hover:bg-surface-muted",
-        compact && "w-full justify-center border border-foreground",
+        "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted",
+        compact && "w-full justify-center border border-secondary-border px-5",
       )}
     >
-      <StorefrontIcon className="size-5" /> {target.label}
+      <StorefrontIcon className="size-[18px]" /> {target.label}
     </Link>
   );
 }
@@ -580,7 +580,7 @@ export function SiteHeader() {
             <Logo className="h-7 sm:h-8" />
           </Link>
           <div className="mx-2 hidden min-w-0 flex-1 lg:block xl:mx-6">{!isHome && <SearchBox variant="header" animatedPlaceholder />}</div>
-          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5 lg:ml-0">
             <span className="hidden md:inline-flex">
               <SellerEntry />
             </span>
@@ -589,13 +589,14 @@ export function SiteHeader() {
             </span>
             <NotificationBell />
             <CartButton />
+            <span aria-hidden className="mx-1.5 hidden h-6 w-px bg-border-strong sm:block" />
             {status === "authenticated" ? (
               <AccountMenu />
             ) : status === "anonymous" ? (
-              <>
+              <span className="flex items-center gap-2">
                 <RegisterButton className="hidden sm:inline-flex" />
                 <LoginButton />
-              </>
+              </span>
             ) : (
               <span className="h-10 w-20 animate-pulse rounded-full bg-surface-muted" />
             )}

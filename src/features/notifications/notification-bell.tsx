@@ -7,6 +7,7 @@ import { BellIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { badgeText } from "./notification-target";
 import { useUnreadNotifications } from "./use-notifications";
+import { HEADER_ICON_BTN } from "@/app/layouts/header-styles";
 
 /** Header bell for signed-in users: opens the inbox; the badge shows unread count (hidden at 0, capped at 99+).
  * `to`: the inbox to open (the seller portal has its own, inside the portal). */
@@ -28,7 +29,7 @@ export function NotificationBell({ to = "/account/notifications" }: { to?: strin
     <Link
       to={to}
       aria-label={text ? `Notifications, ${text} unread` : "Notifications"}
-      className="relative flex size-10 shrink-0 items-center justify-center rounded-full border border-border-strong bg-surface text-foreground transition-colors hover:border-foreground"
+      className={HEADER_ICON_BTN}
     >
       <BellIcon className="size-5" />
       {text && (
