@@ -112,3 +112,11 @@ export function confirmKey(jobId: string): string {
 const localZips = new Map<string, File>();
 export const rememberZip = (jobId: string, file: File) => void localZips.set(jobId, file);
 export const localZip = (jobId: string) => localZips.get(jobId) ?? null;
+
+/**
+ * The seller's own list (before conversion), per job, so the results page can send them back to "Match columns"
+ * with the same file instead of asking them to pick it again. In memory only, like the ZIP.
+ */
+const localSources = new Map<string, File>();
+export const rememberSource = (jobId: string, file: File) => void localSources.set(jobId, file);
+export const localSource = (jobId: string) => localSources.get(jobId) ?? null;

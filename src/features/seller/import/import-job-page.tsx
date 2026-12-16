@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowClockwiseIcon, CheckCircleIcon, DownloadSimpleIcon, FileXlsIcon, FileZipIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, CheckCircleIcon, DownloadSimpleIcon, FileXlsIcon, FileZipIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { PageHeader } from "@/components/common/page-header";
 import { SectionCard } from "@/components/common/section-card";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import { BackLink } from "../components/back-link";
 import { Stepper } from "../components/stepper";
 import { sellerKeys, useActiveSeller, useCategoryIndex, useListingRequirements } from "../lib/queries";
 import { RowPhotos } from "./row-photos";
-import { IMPORT_STEPS, rememberZip, confirmKey, importErrorMessage, importKeys, isUncertain, POLL_MS, rowLabel, saveBlob, statusLabel } from "./shared";
+import { IMPORT_STEPS, localSource, rememberZip, confirmKey, importErrorMessage, importKeys, isUncertain, POLL_MS, rowLabel, saveBlob, statusLabel } from "./shared";
 
 const FILTERS = [
   { key: "", label: "All rows" },
@@ -515,11 +515,19 @@ function ReplaceFiles({ sellerId, r, onChanged }: { sellerId: string; r: BulkImp
     <SectionCard className="space-y-3">
       <div>
         <h2 className="font-heading text-lg font-bold text-foreground">Change a file</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Picked the wrong file, or fixed your list? Replace it here and we&apos;ll check the rows again. Your other file stays as it is.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Matched a column wrongly, picked the wrong file, or fixed your list? Change it here and we&apos;ll check the rows again. Nothing is imported until you confirm.</p>
       </div>
       {uncertain && <Notice tone="warning">We lost the connection before the server answered. Refresh this page in a moment to see the latest status.</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
+        {/* The list this import was made from is still in this tab: go back to its column matching directly. */}
+        {localSource(r.jobId) && (
+          <Button variant="secondary" asChild disabled={busy !== null}>
+            <Link to={`/seller/listings/import?replace=${encodeURIComponent(r.jobId)}&rematch=1`}>
+              <SlidersHorizontalIcon /> Edit column matching
+            </Link>
+          </Button>
+        )}
         <Button variant="secondary" asChild disabled={busy !== null}>
           <Link to={`/seller/listings/import?replace=${encodeURIComponent(r.jobId)}`}>
             <FileXlsIcon /> Replace spreadsheet

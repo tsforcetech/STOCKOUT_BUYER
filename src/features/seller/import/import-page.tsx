@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import {
   ArrowLeftIcon,
@@ -32,7 +32,7 @@ import { Stepper } from "../components/stepper";
 import { categoryIndexFrom, categoryTreeQuery, useActiveSeller, type CategoryEntry } from "../lib/queries";
 import { DropZone } from "../bulk/drop-zone";
 import { createCategoryMatcher } from "../bulk/rows";
-import { IMPORT_STEPS, rememberZip, importErrorMessage, importKeys, isUncertain, saveBlob, statusLabel } from "./shared";
+import { IMPORT_STEPS, localSource, rememberSource, rememberZip, importErrorMessage, importKeys, isUncertain, saveBlob, statusLabel } from "./shared";
 import { MatchStep, type ConvertedSheet } from "./own-sheet-mapper";
 import { TARGETS, convert, readSellerFile, templateRowCount, writeTemplate, type ConvertedRow, type Mapping, type Sheet } from "./mapping";
 import { CATEGORY_COL, applyCategoryChoices, categoryGroups, createCategorySuggester, saveCategoryChoices, type CategoryGroup } from "./category-match";
@@ -53,6 +53,12 @@ interface CategoryReview {
 }
 
 type Stage = "create" | "excel" | "zip" | "validate";
+type Step = 1 | 2 | "categories" | 3;
+/** History state for a wizard step, so the browser's Back button goes to the previous step instead of leaving. */
+interface StepState {
+  importStep?: Step;
+  depth?: number;
+}
 
 /**
  * E2 seller bulk import in three steps: (1) drop any Excel/CSV — the StockOut template is recognised and skips
@@ -68,7 +74,9 @@ export default function SellerImportPage() {
   // ?replace=<jobId>: send a new spreadsheet (and optionally new photos) to an existing import instead of a new one.
   const [params] = useSearchParams();
   const replaceJob = /^[0-9a-f-]{36}$/i.test(params.get("replace") ?? "") ? params.get("replace")! : null;
-  const [step, setStep] = React.useState<1 | 2 | "categories" | 3>(1);
+  // ?rematch=1 (with replace): reopen "Match columns" with the list this import was made from, kept in this tab.
+  const rematch = params.get("rematch") === "1";
+  const location = useLocation();
   const [review, setReview] = React.useState<CategoryReview | null>(null);
   const [writing, setWriting] = React.useState(false);
   const [reviewError, setReviewError] = React.useState<string | null>(null);
@@ -83,6 +91,39 @@ export default function SellerImportPage() {
   const [error, setError] = React.useState<{ message: string; jobId?: string; checking?: boolean } | null>(null);
   const [templateState, setTemplateState] = React.useState<"idle" | "loading">("idle");
   const [templateError, setTemplateError] = React.useState<string | null>(null);
+  // Once seen, "Match columns" stays mounted (hidden) so going back finds every choice exactly as the seller left it.
+  const [matchSeen, setMatchSeen] = React.useState(false);
+  const [sourceKey, setSourceKey] = React.useState(0);
+
+  // Each step is a history entry. A step whose data is gone (after a reload, or coming back from an import) shows
+  // step 1 again.
+  const nav = (location.state as StepState | null) ?? {};
+  const wanted = nav.importStep ?? 1;
+  const step: Step = wanted === 2 && source ? 2 : wanted === "categories" && review ? "categories" : wanted === 3 && ready ? 3 : 1;
+  const trail = React.useRef<Step[]>([1]);
+  const here = React.useRef({ depth: 0, search: "" });
+  React.useEffect(() => {
+    here.current = { depth: nav.depth ?? 0, search: location.search };
+  });
+  React.useEffect(() => {
+    if (step === 2) setMatchSeen(true);
+  }, [step]);
+  const setStep = React.useCallback(
+    (target: Step) => {
+      const { depth, search } = here.current;
+      if (trail.current[depth] === target) return;
+      // Going back to the step before this one is the browser's Back, so the two never disagree.
+      if (depth > 0 && trail.current[depth - 1] === target) {
+        here.current = { depth: depth - 1, search };
+        navigate(-1);
+        return;
+      }
+      trail.current = [...trail.current.slice(0, depth + 1), target];
+      here.current = { depth: depth + 1, search };
+      navigate({ search }, { state: { importStep: target, depth: depth + 1 } satisfies StepState });
+    },
+    [navigate],
+  );
   const jobs = useQuery({ queryKey: importKeys.list(sellerId, 1), queryFn: ({ signal }) => bulkImportService.list(sellerId, 1, 20, signal), enabled });
 
   const pickFile = async (files: File[]) => {
@@ -98,6 +139,8 @@ export default function SellerImportPage() {
       if (!sheets.length) throw new Error("This file has no data.");
       const templateRows = /\.xlsx$/i.test(f.name) ? templateRowCount(sheets) : null;
       setSource({ file: f, sheets });
+      setSourceKey((k) => k + 1);
+      setMatchSeen(false);
       setReview(null);
       if (templateRows !== null) {
         if (templateRows === 0) throw new Error("The Products sheet of this template has no products yet.");
@@ -134,6 +177,17 @@ export default function SellerImportPage() {
     }
   };
 
+  // From the results page's "Edit column matching": reopen the matching with the same list, no file picking.
+  const rematched = React.useRef(false);
+  React.useEffect(() => {
+    if (rematched.current || !rematch || !replaceJob || !enabled) return;
+    const f = localSource(replaceJob);
+    if (!f) return;
+    rematched.current = true;
+    void pickFile([f]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the file this import was made from
+  }, [rematch, replaceJob, enabled]);
+
   const pickZip = (files: File[]) => {
     const f = files[0];
     setZipError(null);
@@ -158,6 +212,7 @@ export default function SellerImportPage() {
 
   const restart = () => {
     setStep(1);
+    setMatchSeen(false);
     setSource(null);
     setReady(null);
     setReview(null);
@@ -226,6 +281,7 @@ export default function SellerImportPage() {
         go("excel");
       }
       await bulkImportService.uploadExcel(sellerId, jobId, ready.file);
+      if (source) rememberSource(jobId, source.file);
       if (zip) {
         go("zip");
         await bulkImportService.uploadZip(sellerId, jobId, zip);
@@ -260,7 +316,7 @@ export default function SellerImportPage() {
     <div className="space-y-4">
       <BackLink to="/seller/listings">Listings</BackLink>
       <PageHeader
-        title={replaceJob ? "Replace spreadsheet" : "Bulk import"}
+        title={replaceJob ? (rematch && source ? "Edit column matching" : "Replace spreadsheet") : "Bulk import"}
         description={replaceJob ? "Choose the corrected list. It replaces the list in your import; the photos you uploaded stay unless you choose a new ZIP." : "Add many products at once from the stock list you already have."}
       />
       {replaceJob && (
@@ -275,7 +331,15 @@ export default function SellerImportPage() {
         <ListingAccessNotice seller={seller} />
       ) : (
         <>
-          <Stepper steps={IMPORT_STEPS} current={step === "categories" ? 2 : step} />
+          <Stepper
+            steps={IMPORT_STEPS}
+            current={step === "categories" ? 2 : step}
+            onStepClick={(n) => {
+              if (n === 1) restart();
+              else if (n === 2 && source && !ready?.template) setStep(2);
+              else if (n === 2 && review) setStep("categories");
+            }}
+          />
 
           {step === 1 && (
             <>
@@ -342,18 +406,21 @@ export default function SellerImportPage() {
             </>
           )}
 
-          {step === 2 && source && (
-            <MatchStep
-              file={source.file}
-              sheets={source.sheets}
-              preferSheet={ready?.template ? "Products" : undefined}
-              onBack={restart}
-              reviewCategories={reviewOwnSheet}
-              onReady={(r) => {
-                setReady(r);
-                setStep(3);
-              }}
-            />
+          {source && (step === 2 || matchSeen) && (
+            <div hidden={step !== 2}>
+              <MatchStep
+                key={sourceKey}
+                file={source.file}
+                sheets={source.sheets}
+                preferSheet={ready?.template ? "Products" : undefined}
+                onBack={restart}
+                reviewCategories={reviewOwnSheet}
+                onReady={(r) => {
+                  setReady(r);
+                  setStep(3);
+                }}
+              />
+            </div>
           )}
 
           {step === "categories" && review && (
@@ -483,7 +550,7 @@ export default function SellerImportPage() {
 
                   <div className="mt-4 flex gap-2">
                     <Button variant="secondary" onClick={() => (review ? setStep("categories") : ready.template ? restart() : setStep(2))} disabled={busy} aria-label={review ? "Back to categories" : ready.template ? "Back to file" : "Back to matching"}>
-                      <ArrowLeftIcon />
+                      <ArrowLeftIcon /> Back
                     </Button>
                     <Button className="flex-1" onClick={() => void start()} disabled={busy} loading={busy}>
                       <UploadSimpleIcon /> Upload and check

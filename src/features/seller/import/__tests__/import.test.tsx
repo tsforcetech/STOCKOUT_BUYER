@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import readExcelFile from "read-excel-file/universal";
@@ -532,6 +532,46 @@ describe("E2 bulk import", () => {
       await user.click(screen.getByRole("button", { name: /Upload and check/ }));
       await waitFor(() => expect(router.state.location.pathname).toBe(`/seller/listings/import/${JOB}`));
       expect(log).toEqual(["excel:stock-fixed.xlsx", "validate"]); // same job, no create, photos untouched
+    });
+
+    it("goes back a step with the browser's Back, and back to Match columns from the results, keeping the matching", async () => {
+      const log: string[] = [];
+      const LEAF = "33333333-4444-5555-6666-777777777777";
+      setup([
+        ...jobRoutes(log),
+        { method: "GET", path: "/api/v1/catalog/categories", respond: () => ({ body: { success: true, data: [{ categoryId: "c-hvac", slug: "hvac", parentCategoryId: null, name: "HVAC", children: [{ categoryId: LEAF, slug: "fcu", parentCategoryId: "c-hvac", name: "AHU & FCU", children: [] }] }] } }) },
+        { method: "GET", path: `/api/v1/catalog/categories/${LEAF}/attributes`, respond: () => ({ body: { success: true, data: [] } }) },
+      ]);
+      const csv = "Item Code,Item Name,Available Qty,UOM,Price\r\nYGFC08,York FCU 08,3,PCS,900\r\n";
+      const user = userEvent.setup({ applyAccept: false });
+      const { router } = renderWithApp(routes, "/seller/listings/import");
+      await user.upload(await screen.findByLabelText(/Upload your product list/), new File([csv], "york.csv", { type: "text/csv" }));
+      await user.click(await screen.findByRole("combobox", { name: "Source for Category" }));
+      await user.click(await screen.findByRole("option", { name: "Same for every row…" }));
+      await user.click(screen.getByRole("combobox", { name: "Category for every row" }));
+      await user.click(await screen.findByRole("option", { name: "HVAC › AHU & FCU" }));
+      await user.click(screen.getByRole("button", { name: /Continue with 1/ }));
+      expect(await screen.findByRole("button", { name: /Upload and check/ })).toBeInTheDocument();
+
+      // The browser's Back returns to the matching, exactly as the seller left it, and the step bar goes back too.
+      act(() => void router.navigate(-1));
+      expect(await screen.findByRole("combobox", { name: "Category for every row" })).toHaveTextContent("HVAC › AHU & FCU");
+      expect(router.state.location.pathname).toBe("/seller/listings/import");
+      await user.click(screen.getByRole("button", { name: /Continue with 1/ }));
+      await user.click(await screen.findByRole("button", { name: /Match columns \(done, go back to this step\)/ }));
+      expect(await screen.findByRole("combobox", { name: "Category for every row" })).toBeVisible();
+      await user.click(screen.getByRole("button", { name: /Continue with 1/ }));
+
+      await user.click(await screen.findByRole("button", { name: /Upload and check/ }));
+      await waitFor(() => expect(router.state.location.pathname).toBe(`/seller/listings/import/${JOB}`));
+
+      // From the results: straight back to the matching with the same list, then the same import is updated.
+      await user.click(await screen.findByRole("link", { name: /Edit column matching/ }));
+      expect(await screen.findByRole("heading", { name: "Edit column matching" })).toBeInTheDocument();
+      expect(await screen.findByRole("combobox", { name: "Category for every row" })).toHaveTextContent("HVAC › AHU & FCU");
+      await user.click(screen.getByRole("button", { name: /Continue with 1/ }));
+      await user.click(await screen.findByRole("button", { name: /Upload and check/ }));
+      await waitFor(() => expect(log).toEqual(["create", "excel:stockout_import_from_your_sheet.xlsx", "validate", "excel:stockout_import_from_your_sheet.xlsx", "validate"]));
     });
 
     it("is not offered once drafts were created", async () => {
