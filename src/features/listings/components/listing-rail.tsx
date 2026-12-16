@@ -15,18 +15,24 @@ export function ListingRail({
   viewAllHref,
   action,
   select,
+  load,
 }: {
   title: string;
   subtitle?: string;
-  query: SearchListingsQuery;
+  query?: SearchListingsQuery;
   viewAllHref: string;
   action?: React.ReactNode;
   /** Narrows / reorders the fetched page (e.g. drop the listing being viewed). A rail with nothing left is hidden. */
   select?: (items: ListingSearchCard[]) => ListingSearchCard[];
+  /** Custom loader instead of `query` (e.g. one sample per category), cached under `load.key`. */
+  load?: { key: readonly unknown[]; fn: (signal: AbortSignal) => Promise<ListingSearchCard[]> };
 }) {
   const scroller = React.useRef<HTMLDivElement>(null);
-  const q = useQuery({ queryKey: ["search", "rail", query], queryFn: ({ signal }) => searchService.listings({ pageSize: select ? 24 : 12, ...query }, signal) });
-  const fetched = q.data?.items;
+  const q = useQuery({
+    queryKey: load ? ["search", "rail", ...load.key] : ["search", "rail", query],
+    queryFn: async ({ signal }) => (load ? load.fn(signal) : (await searchService.listings({ pageSize: select ? 24 : 12, ...query }, signal)).items),
+  });
+  const fetched = q.data;
   const items = React.useMemo(() => (select ? select(fetched ?? []) : (fetched ?? [])), [fetched, select]);
   const scroll = (dir: 1 | -1) => scroller.current?.scrollBy({ left: dir * (scroller.current.clientWidth * 0.8), behavior: "smooth" });
 

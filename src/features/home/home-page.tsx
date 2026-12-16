@@ -2,7 +2,7 @@ import { IMPACT_BANNERS, ImpactBanner, useImpactMessage } from "@/features/susta
 import * as React from "react";
 import { cn } from "@/lib/utils/cn";
 import { Link } from "react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, ClipboardTextIcon, MapPinIcon, RecycleIcon, SealCheckIcon, SparkleIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { homeHeroUrl } from "@/assets/brand";
 import { NativeSelect } from "@/components/ui/input";
@@ -18,6 +18,8 @@ import { useAuthDialog } from "@/features/auth/auth-dialog";
 import { SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
+import { diversify } from "@/features/listings/lib/diversify";
+import { categorySamples, listingCountLabel, useCategoryCounts } from "@/features/categories/category-counts";
 import { useSeo } from "@/lib/seo/use-seo";
 import { organizationLd, websiteLd } from "@/lib/seo/schema";
 import { EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_SECTIONS, HOME_TITLE } from "@/lib/seo/home-copy";
@@ -117,6 +119,18 @@ export default function HomePage() {
     staleTime: 10 * 60_000,
   });
   const roots = tree.data ?? [];
+  const rootIds = React.useMemo(() => roots.slice(0, 20).map((c) => c.categoryId), [roots]);
+  const counts = useCategoryCounts(rootIds);
+  const qc = useQueryClient();
+  // "Recommended for you": the newest listings of every top-level category, mixed so no single category or
+  // seller fills the rail. Reuses the per-category requests behind the counts (same cache).
+  const recommended = React.useMemo(
+    () => ({
+      key: ["recommended-mix", ...rootIds] as const,
+      fn: async () => diversify((await categorySamples(qc, rootIds)).flatMap((s) => s.items), 20),
+    }),
+    [qc, rootIds],
+  );
   const isSeller = status === "authenticated" && (actor?.sellerContexts.length ?? 0) > 0;
   const impact = useImpactMessage();
 
@@ -228,7 +242,7 @@ export default function HomePage() {
         </ul>
       </section>
 
-      <ListingRail title="Recommended for you" query={{ sort: "relevance" }} viewAllHref="/search" />
+      {rootIds.length > 0 && <ListingRail title="Recommended for you" load={recommended} viewAllHref="/search" />}
 
       {IMPACT_BANNERS && (
         <div className={SECTION}>
@@ -248,6 +262,7 @@ export default function HomePage() {
             {roots.slice(0, 20).map((c) => {
               const CatIcon = categoryIcon(c.name);
               const n = c.children?.length ?? 0;
+              const sub = [listingCountLabel(counts.get(c.categoryId)), n > 0 ? `${n} subcategories` : null].filter(Boolean).join(" · ");
               return (
                 <Link
                   key={c.categoryId}
@@ -259,7 +274,11 @@ export default function HomePage() {
                   </span>
                   <span className="min-w-0">
                     <span className="line-clamp-2 text-[13px] font-semibold leading-[18px] text-foreground sm:text-sm sm:leading-5">{c.name}</span>
-                    {n > 0 && <span className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{n} subcategories</span>}
+                    {sub && (
+                      <span className="mt-0.5 block text-xs text-muted-foreground" data-testid="category-count">
+                        {sub}
+                      </span>
+                    )}
                   </span>
                 </Link>
               );

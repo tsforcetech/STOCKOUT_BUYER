@@ -41,6 +41,7 @@ import { initials } from "@/lib/utils/format";
 import { SearchBox } from "@/features/search/components/search-box";
 import { categoryIcon } from "@/features/categories/category-icon";
 import { categoryPath } from "@/lib/seo/site";
+import { listingCountLabel, useCategoryCounts } from "@/features/categories/category-counts";
 
 function useCategoryTree() {
   return useQuery({
@@ -55,6 +56,15 @@ type CategoryNode = {
   name: string;
   children?: CategoryNode[] | null;
 };
+
+function CountLine({ n }: { n: number | undefined }) {
+  const label = listingCountLabel(n);
+  return label ? (
+    <span className="block text-xs font-normal text-muted-foreground" data-testid="category-count">
+      {label}
+    </span>
+  ) : null;
+}
 
 /** Width of a category tab's dropdown (the "All categories" panel spans the whole bar). */
 const PANEL_WIDTH = 940;
@@ -76,6 +86,7 @@ function CategoryPanel({
 }) {
   const [activeId, setActiveId] = React.useState(items[0]?.categoryId);
   const active = items.find((i) => i.categoryId === activeId) ?? items[0];
+  const counts = useCategoryCounts([...new Set([...items, ...(active?.children ?? [])].map((c) => c.categoryId))]);
   if (!active) return null;
   const children = active.children ?? [];
   const isLeaf = children.length === 0;
@@ -104,7 +115,10 @@ function CategoryPanel({
                   on ? "bg-surface-muted" : "hover:bg-surface-muted/70",
                 )}
               >
-                <span className="min-w-0">{i.name}</span>
+                <span className="min-w-0">
+                  <span className="block">{i.name}</span>
+                  <CountLine n={counts.get(i.categoryId)} />
+                </span>
                 <CaretRightIcon
                   className={cn("size-4 shrink-0 transition-opacity", on ? "opacity-100" : "opacity-0")}
                   aria-hidden
@@ -139,7 +153,10 @@ function CategoryPanel({
                     isLeaf && c.categoryId === active.categoryId ? "font-semibold text-foreground" : "text-body",
                   )}
                 >
-                  {c.name}
+                  <span className="min-w-0">
+                    <span className="block">{c.name}</span>
+                    <CountLine n={counts.get(c.categoryId)} />
+                  </span>
                 </Link>
               </li>
             ))}
