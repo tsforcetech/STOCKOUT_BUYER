@@ -38,7 +38,7 @@ describe("buyer order invoices (INVOICE-01-FINAL)", () => {
     const { calls } = mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORD}/invoices`, respond: () => ({ body: { orderId: ORD, documents: [], pendingObligations: [] } }) }]);
     renderWithApp([{ path: "/", element: <BuyerOrderInvoices orderId={ORD} /> }], "/");
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Invoices" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Orders & invoices" })).toBeNull());
     expect(screen.queryByText(/No invoices/)).toBeNull();
   });
 });

@@ -147,8 +147,8 @@ export function BuyerOrderInvoices({ orderId, rev01 = false }: { orderId: string
   // Nothing issued or being prepared: no empty "Invoices" box. It appears once the first invoice exists.
   if (!failed && !docs.length && !pending.length) return null;
   return (
-    <section className="rounded-2xl border border-border bg-surface p-4" aria-label="Invoices">
-      <h2 className="font-heading text-lg font-bold text-foreground">Invoices</h2>
+    <section className="rounded-2xl border border-border bg-surface p-4" aria-label="Orders & invoices">
+      <h2 className="font-heading text-lg font-bold text-foreground">Orders &amp; invoices</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         {rev01
           ? "You buy from StockOut: your purchase order comes first, and StockOut's tax invoice follows once the seller confirms your paid order."
@@ -194,7 +194,7 @@ export function SellerOrderInvoices({ sellerId, subOrderId }: { sellerId: string
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-surface p-4" aria-label="Invoices and payout statement">
       <div>
-        <h2 className="font-heading text-lg font-bold text-foreground">Invoices</h2>
+        <h2 className="font-heading text-lg font-bold text-foreground">Orders &amp; invoices</h2>
         {docs.length ? (
           <InvoiceList docs={docs} pdf={(d, inline) => invoicesService.sellerPdf(sellerId, d.invoiceId, inline)} />
         ) : (
