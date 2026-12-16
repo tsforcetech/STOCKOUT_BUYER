@@ -9,7 +9,6 @@ import { categoryIcon } from "./category-icon";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { useSeo } from "@/lib/seo/use-seo";
-import { flattenCategories } from "@/services/catalog.service";
 import { useCategoryCounts } from "./category-counts";
 import { ListingCount } from "./listing-count";
 
@@ -41,7 +40,7 @@ export default function CategoriesPage() {
     path: "/categories",
   });
   const q = useQuery({ queryKey: ["catalog", "tree"], queryFn: ({ signal }) => catalogService.categoryTree(signal), staleTime: 10 * 60_000 });
-  const counts = useCategoryCounts(flattenCategories(q.data ?? []).map((c) => c.categoryId));
+  const counts = useCategoryCounts();
   return (
     <div className="mx-auto max-w-[1336px] px-4 py-10 sm:px-6">
       <h1 className="font-heading text-[28px] font-bold leading-9 text-foreground sm:text-[34px] sm:leading-[42px]">Browse all categories</h1>

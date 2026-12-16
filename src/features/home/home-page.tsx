@@ -2,7 +2,7 @@ import { IMPACT_BANNERS, ImpactBanner, useImpactMessage } from "@/features/susta
 import * as React from "react";
 import { cn } from "@/lib/utils/cn";
 import { Link } from "react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRightIcon, ClipboardTextIcon, MapPinIcon, RecycleIcon, SealCheckIcon, SparkleIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { homeHeroUrl } from "@/assets/brand";
 import { NativeSelect } from "@/components/ui/input";
@@ -20,7 +20,8 @@ import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { ListingCount } from "@/features/categories/listing-count";
 import { diversify } from "@/features/listings/lib/diversify";
-import { categorySamples, useCategoryCounts } from "@/features/categories/category-counts";
+import type { ListingSearchCard } from "@/api/types/search";
+import { useCategoryCounts } from "@/features/categories/category-counts";
 import { useSeo } from "@/lib/seo/use-seo";
 import { organizationLd, websiteLd } from "@/lib/seo/schema";
 import { EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_SECTIONS, HOME_TITLE } from "@/lib/seo/home-copy";
@@ -103,6 +104,12 @@ const PROMISES = [
   { icon: RecycleIcon, title: "Surplus, not landfill", body: "Unused stock from finished projects" },
 ] as const;
 
+/**
+ * "Recommended for you": ONE search (newest 100) mixed so no category or seller repeats side by side. A real
+ * recommendations endpoint is requested from the backend (handoff 16 Dec, item 6).
+ */
+const recommendedMix = (items: ListingSearchCard[]) => diversify(items, 20);
+
 export default function HomePage() {
   useSeo({
     title: HOME_TITLE,
@@ -120,18 +127,7 @@ export default function HomePage() {
     staleTime: 10 * 60_000,
   });
   const roots = tree.data ?? [];
-  const rootIds = React.useMemo(() => roots.slice(0, 20).map((c) => c.categoryId), [roots]);
-  const counts = useCategoryCounts(rootIds);
-  const qc = useQueryClient();
-  // "Recommended for you": the newest listings of every top-level category, mixed so no single category or
-  // seller fills the rail. Reuses the per-category requests behind the counts (same cache).
-  const recommended = React.useMemo(
-    () => ({
-      key: ["recommended-mix", ...rootIds] as const,
-      fn: async () => diversify((await categorySamples(qc, rootIds)).flatMap((s) => s.items), 20),
-    }),
-    [qc, rootIds],
-  );
+  const counts = useCategoryCounts();
   const isSeller = status === "authenticated" && (actor?.sellerContexts.length ?? 0) > 0;
   const impact = useImpactMessage();
 
@@ -243,7 +239,7 @@ export default function HomePage() {
         </ul>
       </section>
 
-      {rootIds.length > 0 && <ListingRail title="Recommended for you" load={recommended} viewAllHref="/search" />}
+      <ListingRail title="Recommended for you" query={{ sort: "date_desc" }} pageSize={100} select={recommendedMix} viewAllHref="/search" />
 
       {IMPACT_BANNERS && (
         <div className={SECTION}>

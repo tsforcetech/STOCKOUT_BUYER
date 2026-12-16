@@ -60,7 +60,7 @@ type CategoryNode = {
 
 function CountLine({ n }: { n: number | undefined }) {
   return n === undefined ? null : (
-    <span className="block text-xs font-normal text-muted-foreground" data-testid="category-count">
+    <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground" data-testid="category-count">
       <ListingCount n={n} />
     </span>
   );
@@ -86,7 +86,7 @@ function CategoryPanel({
 }) {
   const [activeId, setActiveId] = React.useState(items[0]?.categoryId);
   const active = items.find((i) => i.categoryId === activeId) ?? items[0];
-  const counts = useCategoryCounts([...new Set([...items, ...(active?.children ?? [])].map((c) => c.categoryId))]);
+  const counts = useCategoryCounts();
   if (!active) return null;
   const children = active.children ?? [];
   const isLeaf = children.length === 0;
@@ -115,10 +115,8 @@ function CategoryPanel({
                   on ? "bg-surface-muted" : "hover:bg-surface-muted/70",
                 )}
               >
-                <span className="min-w-0">
-                  <span className="block">{i.name}</span>
-                  <CountLine n={counts.get(i.categoryId)} />
-                </span>
+                <span className="min-w-0 flex-1">{i.name}</span>
+                <CountLine n={counts.get(i.categoryId)} />
                 <CaretRightIcon
                   className={cn("size-4 shrink-0 transition-opacity", on ? "opacity-100" : "opacity-0")}
                   aria-hidden
@@ -149,14 +147,12 @@ function CategoryPanel({
                   to={categoryPath(c.name)}
                   onClick={onNavigate}
                   className={cn(
-                    "-mx-2 flex min-h-[34px] items-center rounded-md px-2 py-1.5 text-[15px] leading-5 transition-colors hover:bg-surface-muted hover:text-foreground",
+                    "-mx-2 flex min-h-[34px] items-center gap-3 rounded-md px-2 py-1.5 text-[15px] leading-5 transition-colors hover:bg-surface-muted hover:text-foreground",
                     isLeaf && c.categoryId === active.categoryId ? "font-semibold text-foreground" : "text-body",
                   )}
                 >
-                  <span className="min-w-0">
-                    <span className="block">{c.name}</span>
-                    <CountLine n={counts.get(c.categoryId)} />
-                  </span>
+                  <span className="min-w-0 flex-1">{c.name}</span>
+                  <CountLine n={counts.get(c.categoryId)} />
                 </Link>
               </li>
             ))}

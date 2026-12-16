@@ -1,45 +1,38 @@
-import { useQueries, type QueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { searchService } from "@/services/search.service";
-import type { ListingSearchCard } from "@/api/types/search";
+import { catalogService } from "@/services/catalog.service";
+import type { PublicCategoryTreeResponse } from "@/api/types/catalog-taxonomy";
 
-/** Newest listings + total for one category (search matches the category and every descendant). */
-export interface CategorySample {
-  total: number;
-  items: ListingSearchCard[];
-}
-
-const SAMPLE_SIZE = 2;
-const STALE = 5 * 60_000;
-
-function sampleQuery(categoryId: string) {
-  return {
-    queryKey: ["search", "category-sample", categoryId],
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<CategorySample> =>
-      searchService
-        .listings({ categoryId, page: 1, pageSize: SAMPLE_SIZE, sort: "date_desc" }, signal)
-        .then((r) => ({ total: r.totalCount, items: r.items })),
-    staleTime: STALE,
-    retry: false,
-  };
-}
+/** The search API caps the category facet at this many buckets (backend `.Size(50)`). */
+const FACET_CAP = 50;
 
 /**
- * Live listing count per category: the search total for that category, so a root's number covers all its
- * subcategories. The search facets can't be used for this: the category facet ignores the category filter and
- * returns only the top 50 of ~118 subcategories. One small request per category, cached and shared by the header,
- * the home grid and the "Recommended for you" rail.
+ * Listing counts per category from ONE request: the category facet of an unfiltered search.
+ * - Subcategory counts are exact for every bucket the facet returns; a subcategory missing from it shows nothing.
+ * - A top-level total is the sum of its subcategories, shown only when the facet is complete (fewer than 50
+ *   buckets); otherwise it would undercount, so it stays hidden until the backend's category-stats endpoint exists
+ *   (backend handoff 16 Dec, item 5). Never one request per category: that hits the gateway rate limit (HTTP 429).
  */
-export function useCategoryCounts(categoryIds: string[]): Map<string, number> {
-  const results = useQueries({ queries: categoryIds.map(sampleQuery) });
-  const counts = new Map<string, number>();
-  results.forEach((r, i) => {
-    if (r.data) counts.set(categoryIds[i], r.data.total);
+export function useCategoryCounts(): Map<string, number> {
+  const tree = useQuery({
+    queryKey: ["catalog", "tree"],
+    queryFn: ({ signal }) => catalogService.categoryTree(signal),
+    staleTime: 10 * 60_000,
   });
+  const facets = useQuery({
+    queryKey: ["search", "category-facets"],
+    queryFn: ({ signal }) => searchService.listings({ page: 1, pageSize: 1 }, signal).then((r) => r.facets.categories),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const counts = new Map<string, number>();
+  const buckets = facets.data;
+  if (!buckets) return counts;
+  for (const b of buckets) counts.set(b.categoryId, b.count);
+  if (buckets.length < FACET_CAP) {
+    const sum = (n: PublicCategoryTreeResponse): number =>
+      (counts.get(n.categoryId) ?? 0) + (n.children ?? []).reduce((t, c) => t + sum(c), 0);
+    for (const root of tree.data ?? []) counts.set(root.categoryId, sum(root));
+  }
   return counts;
-}
-
-/** Fetch (or reuse cached) samples for several categories; a category that fails is skipped. */
-export async function categorySamples(qc: QueryClient, categoryIds: string[]): Promise<CategorySample[]> {
-  const settled = await Promise.allSettled(categoryIds.map((id) => qc.fetchQuery(sampleQuery(id))));
-  return settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
 }
