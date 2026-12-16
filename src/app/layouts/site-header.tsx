@@ -43,6 +43,7 @@ import { categoryIcon } from "@/features/categories/category-icon";
 import { categoryPath } from "@/lib/seo/site";
 import { useCategoryCounts } from "@/features/categories/category-counts";
 import { ListingCount } from "@/features/categories/listing-count";
+import { CategoryPreview } from "@/features/categories/category-preview";
 
 function useCategoryTree() {
   return useQuery({
@@ -129,17 +130,19 @@ function CategoryPanel({
       <div className="flex min-h-0 flex-col overflow-y-auto overscroll-contain px-7 py-5">
         <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
           <p className="min-w-0 font-heading text-lg font-bold text-foreground">
-            {isLeaf && parent ? `More in ${parent.name}` : active.name}
+            {isLeaf ? `New in ${active.name}` : active.name}
           </p>
           <Link
-            to={categoryPath((isLeaf && parent ? parent : active).name)}
+            to={categoryPath(active.name)}
             onClick={onNavigate}
             className={linkCls}
           >
             View all <ArrowRightIcon className="size-4" />
           </Link>
         </div>
-        {list.length > 0 && (
+        {isLeaf ? (
+          <CategoryPreview categoryId={active.categoryId} onNavigate={onNavigate} />
+        ) : list.length > 0 && (
           <ul className="mt-3 grid grid-cols-2 gap-x-8">
             {list.map((c) => (
               <li key={c.categoryId}>
