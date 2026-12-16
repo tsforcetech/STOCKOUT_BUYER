@@ -1,3 +1,4 @@
+import type { SellerSubOrderDeliverySelection } from "@/api/types/order-placement";
 import type { CancellationPreviewDto, SellerCancelSubOrderRequest, SellerCancelSubOrderResponse } from "@/api/types/cancellation";
 import { http } from "@/lib/api/client";
 import type { CheckoutValidationResult, MarketplaceOrderDto, SellerSubOrderDto } from "@/api/types/orders";
@@ -17,7 +18,12 @@ export const ordersService = {
   /**
    * POST /buyer/checkout/quote: readiness for a chosen Porter vehicle (GET readiness can't carry one). Same result shape.
    */
-  checkoutQuote: (cartRowVersion: string | null | undefined, body: { deliveryMode: string; deliveryAddressId: string; selectedVehicleType: string; selectedVehicleId: number }, signal?: AbortSignal) =>
+  /** BE-3: either one deliveryMode for all sellers, or sellerSelections (a mode per seller; vehicle only on platform delivery). */
+  checkoutQuote: (
+    cartRowVersion: string | null | undefined,
+    body: { deliveryMode?: string; deliveryAddressId?: string | null; sellerSelections?: SellerSubOrderDeliverySelection[]; selectedVehicleType?: string; selectedVehicleId?: number },
+    signal?: AbortSignal,
+  ) =>
     http.post<CheckoutValidationResult>("/api/v1/buyer/checkout/quote", { ...body, expectedCartRowVersion: cartRowVersion ?? null }, { signal, headers: cartRowVersion ? { "If-Match": `"${cartRowVersion}"` } : undefined }),
   /** If-Match: the cart rowVersion being reviewed (409 CART_CONCURRENCY_CONFLICT when the cart changed). */
   /** With a delivery mode and address the result includes freight (AED 10 gross) and address / map-pin blockers. */

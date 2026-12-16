@@ -1,3 +1,4 @@
+import { planKey, type DeliveryPlan } from "@/lib/orders/delivery-plan";
 import * as React from "react";
 import { removeOrderedFromCart } from "@/lib/cart/server-cart";
 import { Link } from "react-router";
@@ -34,6 +35,7 @@ export function PlaceOrder({
   s,
   cartVersion,
   deliveryAddressId,
+  plan,
   onCartStale,
   onRecheck,
   onPlaced,
@@ -42,22 +44,27 @@ export function PlaceOrder({
   cartVersion: string;
   /** The address chosen under Delivery; freight orders need one. */
   deliveryAddressId: string | null;
+  /** BE-3: each seller's delivery mode, the same as the hold; omitted = platform delivery for all. */
+  plan?: DeliveryPlan;
   onCartStale: () => void;
   onRecheck: () => void;
   /** Tells the page an order exists (so the summary stops offering to place one). */
   onPlaced?: (order: { orderId: string; orderNumber: string | null }) => void;
 }) {
   const qc = useQueryClient();
+  const addressMissing = (plan?.needsAddress ?? true) && !deliveryAddressId;
+  // The default (all platform delivery) keeps the pre-BE-3 key: address only.
+  const requestKey = `${deliveryAddressId ?? ""}${planKey(plan)}`;
   const [placed, setPlaced] = React.useState<PlaceBuyerOrderResponse | null>(null);
 
   const place = useApiMutation({
     toastOnError: false,
     // BE-19: the attempt's own cart version from the server (survives a reload or a 3DS return); the page's as fallback.
-    mutationFn: () => orderPlacementService.place(placementRequest(s, deliveryAddressId!), s.cartVersion || cartVersion, placementKey.get(s.attemptId, deliveryAddressId!)),
+    mutationFn: () => orderPlacementService.place(placementRequest(s, deliveryAddressId, plan), s.cartVersion || cartVersion, placementKey.get(s.attemptId, requestKey)),
     onSuccess: (res) => {
       if (res.orderPlaced && ORDER_PLACED_STAGES.has(res.checkoutStage) && res.orderId) {
         setPlaced(res);
-        placementKey.clear(s.attemptId, deliveryAddressId ?? undefined);
+        placementKey.clear(s.attemptId, requestKey);
         preAuthStore.clear(s.cartId);
         void removeOrderedFromCart(qc, res.orderId);
         void qc.invalidateQueries({ queryKey: orderKeys.buyerList });
@@ -96,7 +103,7 @@ export function PlaceOrder({
   const uncertain = place.error != null && isUncertainPlacement(place.error);
   // Ordering or freight is switched off on the server: retrying can't help, so no "Try again" (cancel the hold instead).
   const closed = isApiError(place.error) && (place.error.status === 503 || PLACEMENT_CLOSED.has(place.error.code ?? ""));
-  const disabled = closed || !deliveryAddressId;
+  const disabled = closed || addressMissing;
 
   if (uncertain)
     return (
@@ -117,7 +124,7 @@ export function PlaceOrder({
 
   return (
     <section id="place-order" aria-label="Place your order" className="scroll-mt-40 space-y-3">
-      {!deliveryAddressId && (
+      {addressMissing && (
         <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground" role="status">
           Choose a delivery address under Delivery to place your order.
         </p>

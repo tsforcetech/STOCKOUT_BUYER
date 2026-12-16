@@ -1,3 +1,4 @@
+import type { DeliveryPlan } from "./delivery-plan";
 import { http } from "@/lib/api/client";
 import { getErrorMessage, isApiError } from "@/lib/api/errors";
 import { newId } from "@/lib/utils/id";
@@ -38,21 +39,23 @@ export const canPlaceOrder = (s: Status) => s.internalStatus === "AUTHORIZED" &&
  */
 export const BUYER_DELIVERY_MODE = "PLATFORM_ARRANGED_DELIVERY" as const;
 
-export function freightSelections(s: Pick<PaymentAuthorizationStatusResponse, "reservations">): SellerSubOrderDeliverySelection[] {
+/** BE-3: each seller's mode from the buyer's plan (the same one the hold was made with); platform delivery otherwise. */
+export function freightSelections(s: Pick<PaymentAuthorizationStatusResponse, "reservations">, plan?: DeliveryPlan): SellerSubOrderDeliverySelection[] {
   const bySeller = new Map<string, string | null>();
   for (const r of s.reservations) if (!bySeller.has(r.sellerId)) bySeller.set(r.sellerId, r.sellerOrganizationId ?? null);
-  return [...bySeller].map(([sellerId, sellerOrganizationId]) => ({ sellerId, sellerOrganizationId, deliveryMode: BUYER_DELIVERY_MODE, shippingOptionCode: null, overrideDeliveryAddressId: null, buyerDeliveryInstructions: null }));
+  return [...bySeller].map(([sellerId, sellerOrganizationId]) => ({ sellerId, sellerOrganizationId, deliveryMode: plan?.modes[sellerId] ?? BUYER_DELIVERY_MODE, shippingOptionCode: null, overrideDeliveryAddressId: null, buyerDeliveryInstructions: null }));
 }
 
-export function placementRequest(s: PaymentAuthorizationStatusResponse, deliveryAddressId: string): PlaceBuyerOrderRequest {
+export function placementRequest(s: PaymentAuthorizationStatusResponse, deliveryAddressId: string | null, plan?: DeliveryPlan): PlaceBuyerOrderRequest {
   return {
     paymentAuthorizationAttemptId: s.attemptId,
     cartId: s.cartId,
     purchasingOrganizationId: s.buyerOrganizationId ?? null,
-    deliveryAddressId,
+    // Collection only: no address (the server requires one only for modes that deliver).
+    deliveryAddressId: plan && !plan.needsAddress ? null : deliveryAddressId,
     expectedPayableTotal: s.authorizedAmount,
     currency: "AED",
-    sellerSelections: freightSelections(s),
+    sellerSelections: freightSelections(s, plan),
   };
 }
 

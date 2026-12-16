@@ -1,3 +1,4 @@
+import { deliveryModeLabel } from "@/lib/orders/delivery-plan";
 import type * as React from "react";
 import { Link } from "react-router";
 import { CaretRightIcon, CheckIcon, LockSimpleIcon, StorefrontIcon } from "@phosphor-icons/react";
@@ -190,7 +191,10 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
       <div className="min-w-0 space-y-4 lg:col-start-1">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-sm text-muted-foreground">Ordered {formatDateTime(order.orderDateUtc)}</p>
+            <p className="text-sm text-muted-foreground">
+              Ordered {formatDateTime(order.orderDateUtc)}
+              {deliveryModeLabel(order.deliveryMode, order.deliveryModeLabel) && <> · {deliveryModeLabel(order.deliveryMode, order.deliveryModeLabel)}</>}
+            </p>
             <h1 className="font-heading text-2xl font-bold text-foreground">Order {order.orderNumber}</h1>
           </div>
           {actions}
@@ -222,6 +226,11 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
                   <span className="truncate">{rev01 ? `Supplied by ${s.sellerTradingName || s.sellerLegalName || "seller"}` : s.sellerTradingName || s.sellerLegalName || "Seller"}</span>
                 </p>
                 <span className="text-xs text-muted-foreground">{s.subOrderNumber}</span>
+                {deliveryModeLabel(s.deliveryMode, s.deliveryModeLabel) && (
+                  <span className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-body" data-testid="suborder-delivery-mode">
+                    {deliveryModeLabel(s.deliveryMode, s.deliveryModeLabel)}
+                  </span>
+                )}
                 <span className="ml-auto flex flex-wrap items-center gap-2">
                   <ConfirmClock sub={s} />
                   <StatusBadge entry={buyerStep(s)} />
@@ -234,6 +243,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
                   {hasClaim && claim.label}
                 </p>
               )}
+              <DispatchLine sub={s} />
               {s.sellerRejectionReason && <p className="border-b border-border bg-danger-soft px-4 py-2 text-sm text-danger-soft-foreground">Seller&apos;s reason: {s.sellerRejectionReason}</p>}
               <Lines items={s.items} link />
               <div className="border-t border-border px-4 py-3">
@@ -386,6 +396,17 @@ export function SellerOrderList({ sellerId, subOrders }: { sellerId: string; sub
   );
 }
 
+/** BE-3 seller-managed delivery: dispatch date, carrier and tracking number as the seller entered them. */
+function DispatchLine({ sub }: { sub: SellerSubOrderDto }) {
+  if (!sub.dispatchedAtUtc && !sub.carrierName && !sub.trackingNumber) return null;
+  const parts = [sub.dispatchedAtUtc ? `Dispatched ${formatDateTime(sub.dispatchedAtUtc)}` : "Dispatched", sub.carrierName, sub.trackingNumber ? `Tracking ${sub.trackingNumber}` : null].filter(Boolean);
+  return (
+    <p className="border-b border-border px-4 py-2 text-xs text-body" data-testid="suborder-dispatch">
+      {parts.join(" · ")}
+    </p>
+  );
+}
+
 export function SellerSubOrderDetail({ sub, actions, children }: { sub: SellerSubOrderDto; actions?: React.ReactNode; children?: React.ReactNode }) {
   const currency = sub.items[0]?.currency ?? "AED";
   return (
@@ -431,6 +452,10 @@ export function SellerSubOrderDetail({ sub, actions, children }: { sub: SellerSu
         <section className="rounded-2xl border border-border bg-surface p-4 text-sm" aria-label="Delivery and payout">
           <h2 className="font-heading text-lg font-bold text-foreground">Delivery & payout</h2>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            {deliveryModeLabel(sub.deliveryMode, sub.deliveryModeLabel) && <Field label="Delivery mode" value={deliveryModeLabel(sub.deliveryMode, sub.deliveryModeLabel)!} />}
+            {sub.dispatchedAtUtc && <Field label="Dispatched" value={formatDateTime(sub.dispatchedAtUtc)} />}
+            {sub.carrierName && <Field label="Carrier" value={sub.carrierName} />}
+            {sub.trackingNumber && <Field label="Tracking number" value={sub.trackingNumber} />}
             <Field label="Purchased" value={formatDateTime(sub.purchasedAtUtc)} />
             <Field label="Confirmed by you" value={formatDateTime(sub.sellerConfirmedAtUtc)} />
             {sub.sellerRejectedAtUtc && <Field label="Rejected" value={`${formatDateTime(sub.sellerRejectedAtUtc)}${sub.sellerRejectionReason ? ` · ${sub.sellerRejectionReason}` : ""}`} />}

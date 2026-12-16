@@ -1,3 +1,4 @@
+import { planKey, type DeliveryPlan } from "@/lib/orders/delivery-plan";
 import * as React from "react";
 import { removeOrderedFromCart } from "@/lib/cart/server-cart";
 import { Link } from "react-router";
@@ -47,23 +48,26 @@ export function nonCardPlacementRequest(
   method: string,
   cart: Pick<BuyerCartResponse, "cartId" | "buyerOrganizationId">,
   readiness: CheckoutValidationResult,
-  deliveryAddressId: string,
+  deliveryAddressId: string | null,
+  plan?: DeliveryPlan,
 ): PlaceBuyerOrderRequest {
   return {
     paymentAuthorizationAttemptId: EMPTY_GUID,
     paymentMethod: method,
     cartId: cart.cartId,
     purchasingOrganizationId: cart.buyerOrganizationId ?? null,
-    deliveryAddressId,
+    deliveryAddressId: plan && !plan.needsAddress ? null : deliveryAddressId,
     expectedPayableTotal: readiness.estimatedPayableTotal,
     currency: "AED",
     sellerSelections: readiness.sellerSubOrders.map((g) => {
-      const type = g.selectedVehicleType ?? readiness.selectedVehicleType ?? null;
-      const id = g.selectedVehicleId ?? readiness.selectedVehicleId ?? null;
+      const mode = plan?.modes[g.sellerId] ?? BUYER_DELIVERY_MODE;
+      // A vehicle belongs to platform delivery only (COM_DEL_VEHICLE_NOT_ALLOWED otherwise).
+      const type = mode === BUYER_DELIVERY_MODE ? (g.selectedVehicleType ?? readiness.selectedVehicleType ?? null) : null;
+      const id = mode === BUYER_DELIVERY_MODE ? (g.selectedVehicleId ?? readiness.selectedVehicleId ?? null) : null;
       return {
         sellerId: g.sellerId,
         sellerOrganizationId: null,
-        deliveryMode: BUYER_DELIVERY_MODE,
+        deliveryMode: mode,
         shippingOptionCode: null,
         overrideDeliveryAddressId: null,
         buyerDeliveryInstructions: null,
@@ -84,6 +88,7 @@ export function NonCardCheckout({
   cartVersion,
   readiness,
   deliveryAddressId,
+  plan,
   onCartStale,
   onReadinessStale,
   onOrderPlaced,
@@ -93,21 +98,25 @@ export function NonCardCheckout({
   cartVersion: string;
   readiness: CheckoutValidationResult | undefined;
   deliveryAddressId: string | null;
+  /** BE-3: each seller's delivery mode; omitted = platform delivery for all. */
+  plan?: DeliveryPlan;
   onCartStale: () => void;
   onReadinessStale: () => void;
   onOrderPlaced?: (order: { orderId: string; orderNumber: string | null }) => void;
 }) {
   const qc = useQueryClient();
   const code = method.paymentMethodCode;
+  const addressMissing = (plan?.needsAddress ?? true) && !deliveryAddressId;
+  const requestKey = `${deliveryAddressId ?? "collect"}${planKey(plan)}`;
   const [placed, setPlaced] = React.useState<PlaceBuyerOrderResponse | null>(null);
   const place = useApiMutation({
     toastOnError: false,
     mutationFn: () =>
-      orderPlacementService.place(nonCardPlacementRequest(code, cart, readiness!, deliveryAddressId!), cartVersion, nonCardPlacementKey.get(cart.cartId, cartVersion, code, deliveryAddressId!)),
+      orderPlacementService.place(nonCardPlacementRequest(code, cart, readiness!, deliveryAddressId, plan), cartVersion, nonCardPlacementKey.get(cart.cartId, cartVersion, code, requestKey)),
     onSuccess: (res) => {
       if (!res.orderPlaced || !res.orderId || !ORDER_PLACED_STAGES.has(res.checkoutStage)) return;
       setPlaced(res);
-      nonCardPlacementKey.clear(cart.cartId, cartVersion, code, deliveryAddressId!);
+      nonCardPlacementKey.clear(cart.cartId, cartVersion, code, requestKey);
       void removeOrderedFromCart(qc, res.orderId);
       void qc.invalidateQueries({ queryKey: orderKeys.buyerList });
       onOrderPlaced?.({ orderId: res.orderId, orderNumber: res.orderNumber });
@@ -141,7 +150,7 @@ export function NonCardCheckout({
     );
 
   const total = readiness?.estimatedPayableTotal ?? null;
-  const ready = !!readiness?.canProceed && total !== null && readiness.currency === "AED" && !!deliveryAddressId;
+  const ready = !!readiness?.canProceed && total !== null && readiness.currency === "AED" && !addressMissing;
   const uncertain = place.error != null && isUncertainPlacement(place.error);
   const label = code === "CHEQUE" ? "cheque" : "bank transfer";
 
@@ -183,7 +192,7 @@ export function NonCardCheckout({
           </span>
         )}
       </Button>
-      {!deliveryAddressId ? (
+      {addressMissing ? (
         <p className="text-xs text-muted-foreground">Choose a delivery address under Delivery first.</p>
       ) : (
         !ready && readiness && <p className="text-xs text-muted-foreground">You can place the order once your cart is ready for checkout (see the order summary).</p>

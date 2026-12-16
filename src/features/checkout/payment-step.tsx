@@ -1,3 +1,4 @@
+import { sellerSelections, type DeliveryPlan } from "@/lib/orders/delivery-plan";
 import * as React from "react";
 import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,8 @@ type PaymentStepProps = {
   publishableKey: string;
   /** Delivery address chosen on the checkout page (freight orders need one). */
   deliveryAddressId?: string | null;
+  /** BE-3: each seller's delivery mode; omitted = platform delivery for every seller (the pre-BE-3 request). */
+  plan?: DeliveryPlan;
   /** The order now exists (placed here, or found on reload). */
   onOrderPlaced?: (order: { orderId: string; orderNumber: string | null }) => void;
   /** The card is (or stops being) authorised and waiting for the order; the summary shows the next step. */
@@ -127,7 +130,7 @@ function MethodChooser({ options, selected, setChoice, props }: { options: Check
           </label>
         ))}
       </fieldset>
-      {selected && (isCardMethod(selected.paymentMethodCode) ? <CardPaymentStep {...props} /> : <NonCardCheckout method={selected} cart={props.cart} cartVersion={props.cartVersion} readiness={props.readiness} deliveryAddressId={props.deliveryAddressId ?? null} onCartStale={props.onCartStale} onReadinessStale={props.onReadinessStale} onOrderPlaced={props.onOrderPlaced} />)}
+      {selected && (isCardMethod(selected.paymentMethodCode) ? <CardPaymentStep {...props} /> : <NonCardCheckout method={selected} cart={props.cart} cartVersion={props.cartVersion} readiness={props.readiness} deliveryAddressId={props.deliveryAddressId ?? null} plan={props.plan} onCartStale={props.onCartStale} onReadinessStale={props.onReadinessStale} onOrderPlaced={props.onOrderPlaced} />)}
     </div>
   );
 }
@@ -138,6 +141,7 @@ function CardPaymentStep({
   readiness,
   publishableKey,
   deliveryAddressId = null,
+  plan,
   onOrderPlaced,
   onAuthorisedChange,
   onCartStale,
@@ -237,11 +241,21 @@ function CardPaymentStep({
           expectedTotalAmount: key.expectedTotalAmount,
           currency: "AED",
           idempotencyKey: key.idempotencyKey,
-          // Freight (handoff 22 Nov): the hold includes the server-priced delivery for this address.
-          ...(deliveryAddressId ? { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId } : {}),
-          // Porter quote binding (pricing handoff v1.1): the quote and vehicle the buyer saw, when the server gave one.
-          ...(readiness?.deliveryQuoteId ? { deliveryQuoteId: readiness.deliveryQuoteId } : {}),
-          ...(readiness?.selectedVehicleType && readiness.selectedVehicleId != null ? { selectedVehicleType: readiness.selectedVehicleType, selectedVehicleId: readiness.selectedVehicleId } : {}),
+          ...(plan && !plan.allPlatform
+            ? // BE-3: a mode per seller. The address only when a mode delivers; a vehicle only with platform delivery.
+              {
+                sellerSelections: sellerSelections(plan, { type: readiness?.selectedVehicleType, id: readiness?.selectedVehicleId }),
+                ...(plan.needsAddress && deliveryAddressId ? { deliveryAddressId } : {}),
+                ...(plan.needsVehicle && readiness?.deliveryQuoteId ? { deliveryQuoteId: readiness.deliveryQuoteId } : {}),
+                ...(plan.needsVehicle && readiness?.selectedVehicleType && readiness.selectedVehicleId != null ? { selectedVehicleType: readiness.selectedVehicleType, selectedVehicleId: readiness.selectedVehicleId } : {}),
+              }
+            : {
+                // Freight (handoff 22 Nov): the hold includes the server-priced delivery for this address.
+                ...(deliveryAddressId ? { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId } : {}),
+                // Porter quote binding (pricing handoff v1.1): the quote and vehicle the buyer saw, when the server gave one.
+                ...(readiness?.deliveryQuoteId ? { deliveryQuoteId: readiness.deliveryQuoteId } : {}),
+                ...(readiness?.selectedVehicleType && readiness.selectedVehicleId != null ? { selectedVehicleType: readiness.selectedVehicleType, selectedVehicleId: readiness.selectedVehicleId } : {}),
+              }),
         },
         cartVersion,
         key.idempotencyKey,
@@ -324,7 +338,7 @@ function CardPaymentStep({
   if (!attemptId || (s && ENDED.has(s.internalStatus))) {
     const ended = s && attemptId ? s : null;
     // Freight needs the address first, so the hold already includes delivery (else placement would mismatch).
-    const needsAddress = ORDER_API.placeOrder && !deliveryAddressId;
+    const needsAddress = ORDER_API.placeOrder && (plan?.needsAddress ?? true) && !deliveryAddressId;
     const canStart = !!readiness?.canProceed && total !== null && readiness.currency === "AED" && !needsAddress && !cardBlocked;
     // An expired reservation is re-checked (stock, price, eligibility) before another attempt.
     const recheck = ended?.internalStatus === "AUTHORIZATION_EXPIRED";
@@ -457,7 +471,7 @@ function CardPaymentStep({
               )}
             </div>
           )}
-          <PlaceOrder s={s} cartVersion={stored?.cartVersion ?? cartVersion} deliveryAddressId={deliveryAddressId} onCartStale={onCartStale} onRecheck={() => void status.refetch()} onPlaced={onOrderPlaced} />
+          <PlaceOrder s={s} cartVersion={stored?.cartVersion ?? cartVersion} deliveryAddressId={deliveryAddressId} plan={plan} onCartStale={onCartStale} onRecheck={() => void status.refetch()} onPlaced={onOrderPlaced} />
         </>
       ) : authorised ? (
         <div role="status" className="rounded-lg bg-success-soft p-3 text-sm text-success-soft-foreground">

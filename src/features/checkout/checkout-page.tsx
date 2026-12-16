@@ -33,7 +33,9 @@ import { orderKeys, ordersService } from "@/services/orders.service";
 import { PurchasingAccount } from "./purchasing-account";
 import { CheckoutAddressPicker } from "@/features/addresses/checkout-address-picker";
 import type { AddressOwner } from "@/services/addresses.service";
-import type { CheckoutValidationResult, DeliveryVehicleOptionDto, OrderLinePreviewDto } from "@/api/types/orders";
+import type { CheckoutValidationResult, DeliveryVehicleOptionDto, OrderLinePreviewDto, SellerSubOrderPreviewDto } from "@/api/types/orders";
+import { deliveryPlan, planKey, sellerSelections, type DeliveryPlan } from "@/lib/orders/delivery-plan";
+import { DeliveryModePicker, hasModeChoice } from "./delivery-mode-picker";
 import { env } from "@/config/env";
 import { PaymentStep } from "./payment-step";
 import { BUYER_DELIVERY_MODE } from "@/lib/orders/order-placement";
@@ -329,21 +331,45 @@ function addressOwnerFor(cart: BuyerCartResponse, readiness: CheckoutValidationR
  * Delivery: StockOut ships every order by freight to the chosen site (owner decision 21 Nov 2026), so there is no
  * method to pick and no collection option; the buyer only chooses the address.
  */
-function DeliverySection({ addressOwner, onAddressChange, vehicles }: { addressOwner: AddressOwner | null; onAddressChange: (addressId: string | null) => void; vehicles?: React.ReactNode }) {
+function DeliverySection({
+  addressOwner,
+  onAddressChange,
+  vehicles,
+  modes,
+  plan,
+}: {
+  addressOwner: AddressOwner | null;
+  onAddressChange: (addressId: string | null) => void;
+  vehicles?: React.ReactNode;
+  /** BE-3: the per-seller mode picker, when some seller offers a choice. */
+  modes?: React.ReactNode;
+  plan?: DeliveryPlan;
+}) {
+  const collectOnly = plan ? !plan.needsAddress : false;
   return (
     <section className={sectionCls} aria-labelledby="co-delivery-h">
       <SectionTitle id="co-delivery-h" n={3} title="Delivery" />
-      <div className="mb-5 flex items-start gap-3 rounded-xl bg-surface-muted p-4">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-action">
-          <TruckIcon className="size-5" weight="bold" aria-hidden />
-        </span>
-        <div className="min-w-0 text-sm">
-          <p className="font-semibold text-foreground">Freight delivery to your site</p>
-          <p className="mt-0.5 leading-5 text-muted-foreground">StockOut arranges truck delivery to the address below once the sellers confirm. Any delivery charge is confirmed with you before dispatch.</p>
+      {modes}
+      {!modes && (
+        <div className="mb-5 flex items-start gap-3 rounded-xl bg-surface-muted p-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-action">
+            <TruckIcon className="size-5" weight="bold" aria-hidden />
+          </span>
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold text-foreground">Freight delivery to your site</p>
+            <p className="mt-0.5 leading-5 text-muted-foreground">StockOut arranges truck delivery to the address below once the sellers confirm. Any delivery charge is confirmed with you before dispatch.</p>
+          </div>
         </div>
-      </div>
-      <CheckoutAddressPicker owner={addressOwner} onChange={onAddressChange} />
-      {vehicles}
+      )}
+      {collectOnly ? (
+        <p className="rounded-xl bg-surface-muted p-4 text-sm text-body">You collect every item from its seller, so no delivery address is needed. The collection details come with the seller&apos;s confirmation.</p>
+      ) : (
+        <>
+          {modes && <p className="mb-2 text-sm font-semibold text-foreground">Delivery address</p>}
+          <CheckoutAddressPicker owner={addressOwner} onChange={onAddressChange} />
+          {vehicles}
+        </>
+      )}
     </section>
   );
 }
@@ -615,13 +641,33 @@ export default function CheckoutPage() {
   // Porter vehicle the buyer picked (pricing handoff v1.1). Reset when the address changes: options differ per route.
   const [vehicle, setVehicle] = React.useState<{ type: string; id: number } | null>(null);
   React.useEffect(() => setVehicle(null), [deliveryAddressId]);
+  // BE-3: the mode the buyer picked per seller (sellerId → mode); unpicked sellers keep the default (platform delivery).
+  const [modeChoice, setModeChoice] = React.useState<Record<string, string>>({});
+  // The seller groups of the latest answer: the plan is built from the modes the server offered for each seller.
+  const [groups, setGroups] = React.useState<SellerSubOrderPreviewDto[] | undefined>(undefined);
+  const plan = deliveryPlan(groups, modeChoice);
   const readiness = useQuery({
     // With the chosen address the server prices delivery and checks the address map pin.
-    queryKey: [...orderKeys.readiness(reviewed?.rowVersion, deliveryAddressId), vehicle?.id ?? null],
-    queryFn: ({ signal }) =>
-      deliveryAddressId && vehicle
-        ? ordersService.checkoutQuote(reviewed?.rowVersion, { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId, selectedVehicleType: vehicle.type, selectedVehicleId: vehicle.id }, signal)
-        : ordersService.checkoutReadiness(reviewed?.rowVersion, signal, deliveryAddressId ? { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId } : null),
+    queryKey: [...orderKeys.readiness(reviewed?.rowVersion, deliveryAddressId), vehicle?.id ?? null, planKey(plan)],
+    queryFn: ({ signal }) => {
+      const p = plan;
+      if (p.allPlatform)
+        return deliveryAddressId && vehicle
+          ? ordersService.checkoutQuote(reviewed?.rowVersion, { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId, selectedVehicleType: vehicle.type, selectedVehicleId: vehicle.id }, signal)
+          : ordersService.checkoutReadiness(reviewed?.rowVersion, signal, deliveryAddressId ? { deliveryMode: BUYER_DELIVERY_MODE, deliveryAddressId } : null);
+      // A mode per seller: the server prices it. The address only when a mode delivers; a vehicle only with platform delivery.
+      if (p.needsAddress && !deliveryAddressId) return ordersService.checkoutReadiness(reviewed?.rowVersion, signal, null);
+      const v = p.needsVehicle ? vehicle : null;
+      return ordersService.checkoutQuote(
+        reviewed?.rowVersion,
+        {
+          sellerSelections: sellerSelections(p, v),
+          deliveryAddressId: p.needsAddress ? deliveryAddressId : null,
+          ...(v ? { selectedVehicleType: v.type, selectedVehicleId: v.id } : {}),
+        },
+        signal,
+      );
+    },
     placeholderData: (prev) => prev,
     enabled: !!reviewed && reviewed.cart.itemCount > 0,
     // 400/409 are answers, not glitches: never resend the same If-Match.
@@ -638,6 +684,9 @@ export default function CheckoutPage() {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-arm only when the quote changes
   }, [quoteExpiry]);
+  React.useEffect(() => {
+    if (readiness.data) setGroups(readiness.data.sellerSubOrders);
+  }, [readiness.data]);
 
   if (q.isLoading || (q.data && !reviewed))
     return (
@@ -660,11 +709,12 @@ export default function CheckoutPage() {
     );
 
   const vehicleOptions = readiness.data?.availableVehicleOptions ?? [];
-  const pendingDelivery: "address" | "vehicle" | null = !deliveryAddressId
-    ? "address"
-    : vehicleOptions.length > 0 && !vehicle && readiness.data?.selectedVehicleId == null
-      ? "vehicle"
-      : null;
+  const pendingDelivery: "address" | "vehicle" | null =
+    plan.needsAddress && !deliveryAddressId
+      ? "address"
+      : plan.needsVehicle && vehicleOptions.length > 0 && !vehicle && readiness.data?.selectedVehicleId == null
+        ? "vehicle"
+        : null;
   const changed = paymentStale || q.data.rowVersion !== reviewed.rowVersion || (isApiError(readiness.error) && readiness.error.code === "CART_CONCURRENCY_CONFLICT");
   const cart = reviewed.cart;
   const reload = () => {
@@ -698,8 +748,14 @@ export default function CheckoutPage() {
           <DeliverySection
             addressOwner={addressOwnerFor(reviewed.cart, readiness.data)}
             onAddressChange={setDeliveryAddressId}
+            plan={plan}
+            modes={
+              readiness.data && hasModeChoice(readiness.data.sellerSubOrders) ? (
+                <DeliveryModePicker groups={readiness.data.sellerSubOrders} plan={plan} locked={cardAuthorised || !!placedOrder} onChange={(sellerId, mode) => setModeChoice((c) => ({ ...c, [sellerId]: mode }))} />
+              ) : undefined
+            }
             vehicles={
-              deliveryAddressId && !!readiness.data?.availableVehicleOptions?.length ? (
+              deliveryAddressId && plan.needsVehicle && !!readiness.data?.availableVehicleOptions?.length ? (
                 <VehiclePicker options={readiness.data.availableVehicleOptions} selectedId={vehicle?.id ?? readiness.data.selectedVehicleId ?? null} currency={readiness.data.currency} onSelect={(o) => setVehicle({ type: o.vehicleType, id: o.vehicleId })} />
               ) : null
             }
@@ -711,6 +767,7 @@ export default function CheckoutPage() {
               readiness: readiness.data,
               publishableKey: env.stripePublishableKey,
               deliveryAddressId,
+              plan: plan.allPlatform ? undefined : plan,
               // The order exists: move to its confirmation page and drop the used checkout from history.
               onOrderPlaced: (o) => (setPlacedOrder(o), navigate(`/checkout/complete/${o.orderId}`, { replace: true })),
               onAuthorisedChange: setCardAuthorised,

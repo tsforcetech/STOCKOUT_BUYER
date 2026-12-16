@@ -313,6 +313,27 @@ describe("Stage 8C seller orders (read only)", () => {
     expect(within(screen.getByRole("region", { name: "History" })).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("BE-3: a mixed order shows the order's mode and each seller part's own mode and dispatch details", () => {
+    const o = order({
+      deliveryMode: "MIXED",
+      deliveryModeLabel: "Mixed Delivery Modes",
+      subOrders: [
+        sub({ deliveryMode: "SELLER_DELIVERY", deliveryModeLabel: "Seller-Managed Delivery", carrierName: "Gulf Freight", trackingNumber: "GF-1029", dispatchedAtUtc: "2026-12-16T08:00:00Z" }),
+        sub({ subOrderId: "so-2", subOrderNumber: "SO-2", deliveryMode: "SELF_COLLECTION", deliveryModeLabel: null }),
+      ],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <BuyerOrderDetail order={o} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(/Mixed Delivery Modes/)).toBeInTheDocument();
+    expect(screen.getAllByTestId("suborder-delivery-mode").map((e) => e.textContent)).toEqual(["Seller-Managed Delivery", "Self Collection"]);
+    expect(screen.getByTestId("suborder-dispatch")).toHaveTextContent(/Gulf Freight · Tracking GF-1029/);
+  });
+
   it("view components render a DTO directly", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -511,5 +532,48 @@ describe("Stage 8C.9 seller confirmation SLA and decisions", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText(/taking longer than usual to confirm/)).toBeInTheDocument();
+  });
+});
+
+describe("BE-3 delivery mode per seller", () => {
+  const collect = { deliveryMode: "SELF_COLLECTION", deliveryModeLabel: "Self Collection", freightAmount: 0, currency: "AED", requiresDeliveryAddress: false, supportsVehicleSelection: false, pricingNote: "Buyer collects directly from seller location (AED 0 freight)." };
+  const platform = { deliveryMode: "PLATFORM_ARRANGED_DELIVERY", deliveryModeLabel: "Platform-Arranged Delivery", freightAmount: 0, currency: "AED", requiresDeliveryAddress: true, supportsVehicleSelection: true, pricingNote: null };
+  const withOptions = () =>
+    readiness({
+      sellerSubOrders: readiness().sellerSubOrders.map((g, i) => ({ ...g, availableDeliveryOptions: i === 0 ? [collect, platform] : [collect] })),
+    });
+
+  it("lists only the server's modes per seller and sends the choice as sellerSelections, with no address or vehicle for collection", async () => {
+    signIn();
+    const { calls } = mockFetch([
+      ...sessionRoutes([]),
+      { method: "GET", path: "/api/v1/buyer/cart", respond: () => ({ body: cart() }) },
+      readinessRoute(() => withOptions()),
+      { method: "POST", path: "/api/v1/buyer/checkout/quote", respond: () => ({ body: { ...withOptions(), deliveryMode: "SELF_COLLECTION", deliveryModeLabel: "Self Collection" } }) },
+      eligibility,
+      profileOk,
+      wishIds,
+    ]);
+    page(<CheckoutPage />, "/checkout");
+    const modes = await screen.findByTestId("delivery-modes");
+    // Seller 2 offers collection only: shown, nothing to choose.
+    expect(within(modes).getByRole("radio", { name: "Apex Steel: Self Collection" })).toBeChecked();
+    expect(within(modes).getByRole("radio", { name: "Apex Steel: Self Collection" })).toBeDisabled();
+    // Seller 1 defaults to platform delivery; its freight is priced by the vehicle, not shown as AED 0.
+    expect(within(modes).getByRole("radio", { name: "Al Futtaim Engineering LLC: Platform-Arranged Delivery" })).toBeChecked();
+    expect(within(modes).getByText("Priced by the vehicle you choose")).toBeInTheDocument();
+    await userEvent.click(within(modes).getByRole("radio", { name: "Al Futtaim Engineering LLC: Self Collection" }));
+    expect(await screen.findByText(/no delivery address is needed/)).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.pathname === "/api/v1/buyer/checkout/quote")).toBe(true));
+    const quote = calls.find((c) => c.method === "POST" && c.url.pathname === "/api/v1/buyer/checkout/quote")!;
+    const body = quote.body as { sellerSelections: Record<string, unknown>[]; deliveryAddressId: unknown; selectedVehicleId?: unknown };
+    expect(body.deliveryAddressId).toBeNull();
+    expect(body.selectedVehicleId).toBeUndefined();
+    expect(body.sellerSelections.map((s) => [s.sellerId, s.deliveryMode])).toEqual([
+      ["s-1", "SELF_COLLECTION"],
+      ["s-2", "SELF_COLLECTION"],
+    ]);
+    expect(body.sellerSelections.some((s) => "selectedVehicleId" in s || "selectedVehicleType" in s)).toBe(false);
+    expect(quote.headers.get("If-Match")).toBe('"AAAAAAAAB9Q="');
   });
 });

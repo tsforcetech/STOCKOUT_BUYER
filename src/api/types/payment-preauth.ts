@@ -1,3 +1,4 @@
+import type { SellerSubOrderDeliverySelection } from "./order-placement";
 /**
  * Stage 8C.10 buyer payment pre-authorisation (bidding-deal, commit 2feeb05):
  *   Emcore.BiddingDeal.Contracts/Payments/PaymentPreAuthDtos.cs, BuyerPaymentAuthorizationsController.cs.
@@ -13,6 +14,8 @@ export interface CreatePaymentAuthorizationRequest {
   /** Freight (handoff 22 Nov): the server prices delivery (AED 10 gross) into the hold when these are sent. */
   deliveryMode?: string | null;
   deliveryAddressId?: Guid | null;
+  /** BE-3: one delivery mode per seller (instead of deliveryMode for all). */
+  sellerSelections?: SellerSubOrderDeliverySelection[];
   /** Porter quote binding (pricing handoff v1.1): the quote and vehicle the buyer saw. */
   deliveryQuoteId?: Guid | null;
   selectedVehicleType?: string | null;

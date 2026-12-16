@@ -74,6 +74,13 @@ export interface SellerSubOrderDto {
   fulfillmentStatus: FulfillmentLifecycleStatus | string;
   /** STOCKOUT_DELIVERY | BUYER_PICKUP (BD-ORDER-LIFECYCLE-01); absent on older responses. */
   fulfillmentMethod?: string | null;
+  /** BE-3: the mode chosen for this seller at checkout, with the server's label. */
+  deliveryMode?: string | null;
+  deliveryModeLabel?: string | null;
+  /** BE-3 seller-managed delivery: what the seller entered when dispatching. */
+  carrierName?: string | null;
+  trackingNumber?: string | null;
+  dispatchedAtUtc?: IsoDateTime | null;
   claimStatus: ClaimDisputeLifecycleStatus | string;
   /** ACCEPTANCE-REMINDER-01 (5 Dec): server-decided acceptance. Absent on older deployments. */
   acceptanceDeadlineUtc?: IsoDateTime | null;
@@ -180,6 +187,9 @@ export interface MarketplaceOrderDto {
   applicableMaterialVat: number;
   deliveryAmount: number;
   deliveryVatAmount: number;
+  /** BE-3: one mode for the order, or "MIXED" ("Mixed Delivery Modes") when sellers differ; each suborder has its own. */
+  deliveryMode?: string | null;
+  deliveryModeLabel?: string | null;
   /** Order-time delivery address (JSON of OrderTimeDeliveryAddressSnapshotDto); freight orders only. */
   deliveryAddressSnapshotJson?: string | null;
   totalPayableAmount: number;
@@ -250,7 +260,21 @@ export interface SellerSubOrderPreviewDto {
   selfCollectionEligible?: boolean;
   deliveryEligible?: boolean;
   availableDeliveryModes?: string[];
+  /** BE-3: the modes offered for this seller, with the server's freight and whether each needs an address / vehicle. */
+  availableDeliveryOptions?: CheckoutDeliveryOptionDto[];
+  deliveryModeLabel?: string | null;
   lines: OrderLinePreviewDto[];
+}
+
+/** C#: Contracts.Orders.CheckoutDeliveryOptionDto (BE-3). freightAmount is the server's figure; never derived here. */
+export interface CheckoutDeliveryOptionDto {
+  deliveryMode: string;
+  deliveryModeLabel: string;
+  freightAmount: number;
+  currency: string;
+  requiresDeliveryAddress: boolean;
+  supportsVehicleSelection: boolean;
+  pricingNote?: string | null;
 }
 
 /** C#: Contracts.Orders.CheckoutValidationResult (GET /api/v1/buyer/checkout/readiness). Informational only: no order is created. */
@@ -270,6 +294,8 @@ export interface CheckoutValidationResult {
   estimatedPayableTotal: number;
   /** Freight (handoff 22 Nov): present when readiness was asked with deliveryMode + deliveryAddressId. */
   deliveryMode?: string | null;
+  /** BE-3: "MIXED" / "Mixed Delivery Modes" when sellers use different modes. */
+  deliveryModeLabel?: string | null;
   deliveryAddressId?: Guid | null;
   /** Net of VAT (AED 9.52 of the AED 10.00 gross). */
   deliveryFeeSubtotal?: number;
