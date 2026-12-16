@@ -9,17 +9,25 @@ import { categoryIcon } from "./category-icon";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { useSeo } from "@/lib/seo/use-seo";
+import { flattenCategories } from "@/services/catalog.service";
+import { useCategoryCounts } from "./category-counts";
+import { ListingCount } from "./listing-count";
 
-function Children({ nodes }: { nodes: PublicCategoryTreeResponse[] }) {
+function Children({ nodes, counts }: { nodes: PublicCategoryTreeResponse[]; counts: Map<string, number> }) {
   if (!nodes.length) return null;
   return (
     <ul className="mt-3 space-y-0.5">
       {nodes.map((c) => (
         <li key={c.categoryId}>
-          <Link to={categoryPath(c.name)} className="-mx-2 block rounded-md px-2 py-1 text-sm text-body transition-colors hover:bg-surface-muted hover:text-foreground">
-            {c.name}
+          <Link to={categoryPath(c.name)} className="-mx-2 flex items-baseline justify-between gap-3 rounded-md px-2 py-1 text-sm text-body transition-colors hover:bg-surface-muted hover:text-foreground">
+            <span className="min-w-0">{c.name}</span>
+            {counts.has(c.categoryId) && (
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground" data-testid="category-count">
+                <ListingCount n={counts.get(c.categoryId)!} />
+              </span>
+            )}
           </Link>
-          <Children nodes={c.children ?? []} />
+          <Children nodes={c.children ?? []} counts={counts} />
         </li>
       ))}
     </ul>
@@ -33,6 +41,7 @@ export default function CategoriesPage() {
     path: "/categories",
   });
   const q = useQuery({ queryKey: ["catalog", "tree"], queryFn: ({ signal }) => catalogService.categoryTree(signal), staleTime: 10 * 60_000 });
+  const counts = useCategoryCounts(flattenCategories(q.data ?? []).map((c) => c.categoryId));
   return (
     <div className="mx-auto max-w-[1336px] px-4 py-10 sm:px-6">
       <h1 className="font-heading text-[28px] font-bold leading-9 text-foreground sm:text-[34px] sm:leading-[42px]">Browse all categories</h1>
@@ -56,9 +65,16 @@ export default function CategoriesPage() {
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-cream-strong text-foreground transition-colors group-hover:bg-action group-hover:text-action-foreground">
                       <RootIcon className="size-6" />
                     </span>
-                    <span className="font-heading text-lg font-bold leading-6 text-foreground group-hover:underline">{root.name}</span>
+                    <span className="min-w-0">
+                      <span className="block font-heading text-lg font-bold leading-6 text-foreground group-hover:underline">{root.name}</span>
+                      {counts.has(root.categoryId) && (
+                        <span className="block text-xs text-muted-foreground" data-testid="category-count">
+                          <ListingCount n={counts.get(root.categoryId)!} />
+                        </span>
+                      )}
+                    </span>
                   </Link>
-                  <Children nodes={root.children ?? []} />
+                  <Children nodes={root.children ?? []} counts={counts} />
                   <Link to={categoryPath(root.name)} className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-semibold text-foreground underline-offset-4 hover:underline">
                     View all <ArrowRightIcon className="size-3.5" />
                   </Link>

@@ -41,7 +41,8 @@ import { initials } from "@/lib/utils/format";
 import { SearchBox } from "@/features/search/components/search-box";
 import { categoryIcon } from "@/features/categories/category-icon";
 import { categoryPath } from "@/lib/seo/site";
-import { listingCountLabel, useCategoryCounts } from "@/features/categories/category-counts";
+import { useCategoryCounts } from "@/features/categories/category-counts";
+import { ListingCount } from "@/features/categories/listing-count";
 
 function useCategoryTree() {
   return useQuery({
@@ -58,12 +59,11 @@ type CategoryNode = {
 };
 
 function CountLine({ n }: { n: number | undefined }) {
-  const label = listingCountLabel(n);
-  return label ? (
+  return n === undefined ? null : (
     <span className="block text-xs font-normal text-muted-foreground" data-testid="category-count">
-      {label}
+      <ListingCount n={n} />
     </span>
-  ) : null;
+  );
 }
 
 /** Width of a category tab's dropdown (the "All categories" panel spans the whole bar). */

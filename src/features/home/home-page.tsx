@@ -18,8 +18,9 @@ import { useAuthDialog } from "@/features/auth/auth-dialog";
 import { SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
+import { ListingCount } from "@/features/categories/listing-count";
 import { diversify } from "@/features/listings/lib/diversify";
-import { categorySamples, listingCountLabel, useCategoryCounts } from "@/features/categories/category-counts";
+import { categorySamples, useCategoryCounts } from "@/features/categories/category-counts";
 import { useSeo } from "@/lib/seo/use-seo";
 import { organizationLd, websiteLd } from "@/lib/seo/schema";
 import { EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_SECTIONS, HOME_TITLE } from "@/lib/seo/home-copy";
@@ -262,7 +263,7 @@ export default function HomePage() {
             {roots.slice(0, 20).map((c) => {
               const CatIcon = categoryIcon(c.name);
               const n = c.children?.length ?? 0;
-              const sub = [listingCountLabel(counts.get(c.categoryId)), n > 0 ? `${n} subcategories` : null].filter(Boolean).join(" · ");
+              const count = counts.get(c.categoryId);
               return (
                 <Link
                   key={c.categoryId}
@@ -274,9 +275,11 @@ export default function HomePage() {
                   </span>
                   <span className="min-w-0">
                     <span className="line-clamp-2 text-[13px] font-semibold leading-[18px] text-foreground sm:text-sm sm:leading-5">{c.name}</span>
-                    {sub && (
+                    {(count !== undefined || n > 0) && (
                       <span className="mt-0.5 block text-xs text-muted-foreground" data-testid="category-count">
-                        {sub}
+                        {count !== undefined && <ListingCount n={count} />}
+                        {count !== undefined && n > 0 && " · "}
+                        {n > 0 && `${n} subcategories`}
                       </span>
                     )}
                   </span>

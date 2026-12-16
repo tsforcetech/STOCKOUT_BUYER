@@ -43,8 +43,3 @@ export async function categorySamples(qc: QueryClient, categoryIds: string[]): P
   const settled = await Promise.allSettled(categoryIds.map((id) => qc.fetchQuery(sampleQuery(id))));
   return settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
 }
-
-export function listingCountLabel(n: number | undefined): string | null {
-  if (n === undefined) return null;
-  return `${n.toLocaleString("en-AE")} ${n === 1 ? "listing" : "listings"}`;
-}
