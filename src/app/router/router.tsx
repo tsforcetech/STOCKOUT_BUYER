@@ -1,5 +1,5 @@
 import HomePage from "@/features/home/home-page";
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { SiteLayout } from "@/app/layouts/site-layout";
 import { SellerLayout } from "@/app/layouts/seller-layout";
 import { RootLayout } from "@/app/layouts/root-layout";
@@ -108,8 +108,8 @@ export const routes: RouteObject[] = [
                   { path: "listings/quick", lazy: page(() => import("@/features/seller/listing-quick-page")) },
                   { path: "listings/import", lazy: page(() => import("@/features/seller/import/import-page")) },
                   { path: "listings/import/:jobId", lazy: page(() => import("@/features/seller/import/import-job-page")) },
-                  // Older client-side CSV uploader, kept reachable for sellers mid-way through it; new imports use E2 above.
-                  { path: "listings/bulk", lazy: page(() => import("@/features/seller/bulk/bulk-upload-page")) },
+                  // The old browser uploader (one API call per row) is gone: every bulk upload goes through the import job above.
+                  { path: "listings/bulk", element: <Navigate to="/seller/listings/import" replace /> },
                   { path: "listings/:listingId", lazy: page(() => import("@/features/seller/listing-edit-page")) },
                   { path: "listings/:listingId/corrections/:correctionId", lazy: page(() => import("@/features/seller/correction-page")) },
                   { path: "corrections", lazy: page(() => import("@/features/seller/corrections-page")) },
