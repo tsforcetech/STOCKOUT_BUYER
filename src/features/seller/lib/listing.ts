@@ -14,19 +14,26 @@ type ListItem = Pick<SellerListingListItemResponse, "status" | "currentDraftVers
  * Status pills on the seller's listings page. The list API only filters by the listing status, so the version
  * states (in review, changes requested, approved…) are matched in the browser.
  */
+const active = (l: ListItem) => l.status !== "ARCHIVED";
+
+/** The separate Archive: archived listings are kept out of "All" and every other status view and count. */
+export const ARCHIVE_VIEW = { key: "archived", label: "Archive", match: (l: ListItem) => l.status === "ARCHIVED" };
+
 export const LISTING_VIEWS: Array<{ key: string; label: string; match: (l: ListItem) => boolean; needsAction?: boolean }> = [
-  { key: "all", label: "All", match: () => true },
+  { key: "all", label: "All", match: active },
   { key: "draft", label: "Drafts", match: (l) => l.status === "DRAFT" && (!l.currentDraftVersionStatus || l.currentDraftVersionStatus === "DRAFT") },
-  { key: "review", label: "In review", match: (l) => l.currentDraftVersionStatus === "UNDER_REVIEW" },
-  { key: "changes", label: "Changes requested", match: (l) => l.currentDraftVersionStatus === "CHANGES_REQUIRED", needsAction: true },
-  { key: "inspection", label: "Awaiting inspection", match: (l) => l.currentDraftVersionStatus === "INSPECTION_REQUIRED" },
-  { key: "approved", label: "Approved", match: (l) => l.currentDraftVersionStatus === "APPROVED" },
+  { key: "review", label: "In review", match: (l) => active(l) && l.currentDraftVersionStatus === "UNDER_REVIEW" },
+  { key: "changes", label: "Changes requested", match: (l) => active(l) && l.currentDraftVersionStatus === "CHANGES_REQUIRED", needsAction: true },
+  { key: "inspection", label: "Awaiting inspection", match: (l) => active(l) && l.currentDraftVersionStatus === "INSPECTION_REQUIRED" },
+  { key: "approved", label: "Approved", match: (l) => active(l) && l.currentDraftVersionStatus === "APPROVED" },
   { key: "live", label: "Live", match: (l) => l.status === "PUBLISHED" },
   { key: "paused", label: "Paused / suspended", match: (l) => l.status === "SUSPENDED" },
-  { key: "rejected", label: "Rejected", match: (l) => l.currentDraftVersionStatus === "REJECTED" },
+  { key: "rejected", label: "Rejected", match: (l) => active(l) && l.currentDraftVersionStatus === "REJECTED" },
   { key: "expired", label: "Expired", match: (l) => l.status === "EXPIRED" },
-  { key: "archived", label: "Archived", match: (l) => l.status === "ARCHIVED" },
 ];
+
+/** Every view the listings page can show: the status pills plus the separate Archive. */
+export const ALL_LISTING_VIEWS = [...LISTING_VIEWS, ARCHIVE_VIEW];
 
 const VERSION_LABELS: Record<string, string> = {
   UNDER_REVIEW: "In review",

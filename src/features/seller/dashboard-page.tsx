@@ -21,7 +21,7 @@ import { sellerErrorMessage } from "./lib/errors";
 import { sellerKeys, useActiveSeller, useCategoryIndex, useSellerAccount } from "./lib/queries";
 
 const COUNTS: Array<{ status: ListingStatus | undefined; label: string; hint: string; icon: React.ReactNode }> = [
-  { status: undefined, label: "All listings", hint: "Every listing you've created", icon: <StackIcon /> },
+  { status: undefined, label: "All listings", hint: "Every listing you've created (not archived)", icon: <StackIcon /> },
   { status: "DRAFT", label: "Drafts", hint: "Being prepared or in review", icon: <NotePencilIcon /> },
   { status: "PUBLISHED", label: "Live", hint: "Visible to buyers", icon: <RocketLaunchIcon /> },
   { status: "SUSPENDED", label: "Paused / suspended", hint: "Hidden from buyers", icon: <PauseCircleIcon /> },
@@ -42,14 +42,20 @@ export default function SellerDashboardPage() {
     }),
   });
 
-  const recentQuery: SellerListingListQuery = { page: 1, pageSize: 5, sort: "CreatedAtUtcDesc" };
+  // Archived listings live in the separate Archive: they're taken out of "All listings" and the recent list.
+  const archivedQuery: SellerListingListQuery = { page: 1, pageSize: 1, status: "ARCHIVED" };
+  const archived = useQuery({ queryKey: sellerKeys.listingList(sellerId, archivedQuery), queryFn: ({ signal }) => sellerListingsService.list(sellerId, archivedQuery, signal), enabled });
+
+  const recentQuery: SellerListingListQuery = { page: 1, pageSize: 15, sort: "CreatedAtUtcDesc" };
   const recent = useQuery({ queryKey: sellerKeys.listingList(sellerId, recentQuery), queryFn: ({ signal }) => sellerListingsService.list(sellerId, recentQuery, signal), enabled });
 
   const stats: StatItem[] = COUNTS.map((c, i) => {
     const q = counts[i];
     return {
       label: c.label,
-      value: formatNumber(q.data?.totalCount),
+      value: formatNumber(
+        c.status === undefined && q.data && archived.data ? Math.max(0, q.data.totalCount - archived.data.totalCount) : q.data?.totalCount,
+      ),
       hint: c.hint,
       icon: c.icon,
       loading: enabled && q.isLoading,
@@ -93,7 +99,7 @@ export default function SellerDashboardPage() {
               </Button>
             </div>
             <RecentListings
-              items={enabled ? recent.data?.items : []}
+              items={enabled ? recent.data?.items.filter((l) => l.status !== "ARCHIVED").slice(0, 5) : []}
               isLoading={enabled && recent.isLoading}
               error={recent.error}
               onRetry={() => void recent.refetch()}
@@ -133,7 +139,7 @@ export default function SellerDashboardPage() {
                 </Link>
               </Button>
               <Button asChild variant="secondary" className="justify-start">
-                <Link to="/seller/listings?status=ARCHIVED">
+                <Link to="/seller/listings?status=archived">
                   <ArchiveIcon /> Archived listings
                 </Link>
               </Button>

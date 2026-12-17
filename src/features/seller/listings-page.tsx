@@ -40,7 +40,7 @@ import {
 } from "./components/listing-access-notice";
 import { useListingLifecycle } from "./components/listing-lifecycle";
 import { BulkBar } from "./components/bulk-bar";
-import { LISTING_VIEWS, SORT_LABELS } from "./lib/listing";
+import { ALL_LISTING_VIEWS, ARCHIVE_VIEW, LISTING_VIEWS, SORT_LABELS } from "./lib/listing";
 import { FilterPills } from "@/components/common/filter-pills";
 
 /** Listings fetched at once for the status pills; far above any one seller today. */
@@ -132,7 +132,8 @@ export default function SellerListingsPage() {
     [],
   );
   const statusView =
-    LISTING_VIEWS.find((v) => v.key === state.status) ?? LISTING_VIEWS[0]!;
+    ALL_LISTING_VIEWS.find((v) => v.key === state.status.toLowerCase()) ?? LISTING_VIEWS[0]!;
+  const inArchive = statusView.key === ARCHIVE_VIEW.key;
   const all = React.useMemo(() => list.data?.items ?? [], [list.data]);
   const visible = React.useMemo(
     () => all.filter(statusView.match),
@@ -298,6 +299,26 @@ export default function SellerListingsPage() {
               highlight: v.needsAction,
             }))}
           />
+        )}
+        {enabled && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+            {inArchive ? (
+              <p className="flex items-center gap-2 text-muted-foreground" role="status">
+                <ArchiveIcon className="size-4 shrink-0" aria-hidden />
+                Archive: listings you archived. They're hidden from buyers and from your main list, and can't be edited or relisted.
+              </p>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground"
+              onClick={() => setState({ status: inArchive ? "" : ARCHIVE_VIEW.key }, { resetPage: true })}
+            >
+              <ArchiveIcon className="size-4" aria-hidden />
+              {inArchive ? "Back to my listings" : `Archive${list.data ? ` (${all.filter(ARCHIVE_VIEW.match).length})` : ""}`}
+            </button>
+          </div>
         )}
         <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0 xl:w-[320px]">
