@@ -113,6 +113,25 @@ describe("buyer payment panel for a bank transfer order", () => {
     expect(screen.queryByText(/Payment confirmed/)).not.toBeInTheDocument();
   });
 
+  it("seller confirms first: while a seller part is pending, no bank details and no proof upload; they appear once confirmed", async () => {
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status() }) }]);
+    const { unmount } = renderWithApp([{ path: "/x", element: <NonCardPaymentPanel orderId={ORDER} subOrders={[{ status: "CONFIRMED" }, { status: "PENDINGCONFIRMATION" }]} /> }], "/x");
+    expect(await screen.findByTestId("pay-after-seller")).toHaveTextContent(/Waiting for the seller to confirm/);
+    expect(screen.queryByRole("button", { name: /send proof/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/BT-77-XYZ/)).not.toBeInTheDocument();
+    unmount();
+    renderWithApp([{ path: "/x", element: <NonCardPaymentPanel orderId={ORDER} subOrders={[{ status: "CONFIRMED" }, { status: "REJECTED" }]} /> }], "/x");
+    expect(await screen.findByRole("button", { name: /I've paid — send proof/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("pay-after-seller")).not.toBeInTheDocument();
+  });
+
+  it("when every seller rejected, the buyer is told there is nothing to pay", async () => {
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status() }) }]);
+    renderWithApp([{ path: "/x", element: <NonCardPaymentPanel orderId={ORDER} subOrders={[{ status: "REJECTED" }]} /> }], "/x");
+    expect(await screen.findByTestId("pay-after-seller")).toHaveTextContent(/No payment needed/);
+    expect(screen.queryByRole("button", { name: /send proof/ })).not.toBeInTheDocument();
+  });
+
   it("shows Payment confirmed only when the server says it cleared, and offers no more proof", async () => {
     mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ obligationStatus: "CLEARED", clearedAtUtc: "2026-12-07T09:00:00Z", confirmedReceivedAmount: 1060, outstandingAmount: 0 }) }) }]);
     at();

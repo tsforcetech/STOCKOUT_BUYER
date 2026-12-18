@@ -84,7 +84,7 @@ export default function OrderConfirmationPage() {
         <>
           {nonCard ? (
             <div className="mt-8">
-              <NonCardPaymentPanel orderId={o.orderId} />
+              <NonCardPaymentPanel orderId={o.orderId} subOrders={o.subOrders} />
             </div>
           ) : (
           <section aria-label="Payment" className="mt-8 flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 sm:p-5">
@@ -110,10 +110,14 @@ export default function OrderConfirmationPage() {
               What happens next
             </h2>
             <ol className="mt-4 space-y-4">
-              {nonCard ? (
-                <Step icon={<CreditCardIcon />} title={nonCard === "CHEQUE" ? "Send your cheque" : "Make the bank transfer"} text="Use the payment details above and quote the reference. Your order goes ahead once StockOut confirms the payment." />
-              ) : null}
               <Step icon={<StorefrontIcon />} title="Sellers confirm your order" text={by ? `By ${formatDateTime(by)}. We'll let you know as each seller confirms.` : "Usually within 24 hours. We'll let you know as each seller confirms."} />
+              {nonCard ? (
+                <Step
+                  icon={<CreditCardIcon />}
+                  title={nonCard === "CHEQUE" ? "Send your cheque and upload proof" : "Make the bank transfer and upload proof"}
+                  text="After the seller confirms, the payment details appear on this order. Quote the reference and upload your proof. Your order goes ahead once StockOut confirms the payment."
+                />
+              ) : null}
               {!nonCard && <Step icon={<CreditCardIcon />} title="Your card is charged" text="Only for the items sellers confirm." />}
               <Step icon={<TruckIcon />} title="StockOut delivers to your site" text={`Freight delivery${o.deliveryAmount + o.deliveryVatAmount > 0 ? ` (${formatMoney(o.deliveryAmount + o.deliveryVatAmount, o.currency)}${showVat(o.deliveryVatAmount) ? ", VAT included" : ""})` : ""}. You then have 5 days to check the goods.`} last />
             </ol>

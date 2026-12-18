@@ -211,7 +211,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
             </div>
           )}
         </section>
-        {isNonCardOrder(order) && <NonCardPaymentPanel orderId={order.orderId} />}
+        {isNonCardOrder(order) && <NonCardPaymentPanel orderId={order.orderId} subOrders={order.subOrders} />}
         <ReconciliationNotice summary={order.reconciliationSummary} currency={order.currency} />
         {order.subOrders.some((s) => s.isEscalated && isPendingConfirmation(s.status)) && (
           <p role="status" className="rounded-2xl bg-warning-soft p-4 text-sm leading-6 text-warning-soft-foreground">

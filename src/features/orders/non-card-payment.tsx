@@ -12,6 +12,7 @@ import { EVIDENCE_LABEL, NO_MORE_EVIDENCE, OBLIGATION_LABEL, nonCardMessage, non
 import { isNonCardMethod, type BuyerPaymentStatusDto, type PaymentInstructionsDto, type SubmitPaymentEvidenceRequest } from "@/api/types/non-card-payment";
 import type { MarketplaceOrderDto } from "@/api/types/orders";
 import { paymentStatus, statusIs } from "./order-status";
+import { isPendingConfirmation } from "./components/seller-sla";
 
 const dubai = new Intl.DateTimeFormat(undefined, { timeZone: "Asia/Dubai", weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 /** Payment deadlines are set on the UAE business calendar, so they are shown in UAE time. */
@@ -72,8 +73,12 @@ export function PaymentInstructions({ ins }: { ins: PaymentInstructionsDto }) {
  * Payment panel for a bank transfer / cheque order (GET /buyer/orders/{id}/payment): status, amounts, instructions,
  * proof already sent and a form to send more. "Payment confirmed" only when the server reports it cleared; proof or a
  * received cheque is never shown as paid.
+ *
+ * Owner rule (18 Dec 2026): the seller confirms first, then the buyer pays and uploads proof. While any seller part is
+ * still waiting for confirmation, the payment details and the proof form are held back. The amount always comes from
+ * the server; the backend is asked to enforce the same order (handoff item 8).
  */
-export function NonCardPaymentPanel({ orderId }: { orderId: string }) {
+export function NonCardPaymentPanel({ orderId, subOrders }: { orderId: string; subOrders?: Array<{ status: string }> }) {
   const q = useQuery({
     queryKey: nonCardPaymentKeys.status(orderId),
     queryFn: ({ signal }) => nonCardPaymentService.status(orderId, signal),
@@ -95,19 +100,44 @@ export function NonCardPaymentPanel({ orderId }: { orderId: string }) {
           </button>
         </p>
       ) : (
-        <PaymentBody p={p} />
+        <PaymentBody p={p} gate={payGate(subOrders)} />
       )}
     </section>
   );
 }
 
-function PaymentBody({ p }: { p: BuyerPaymentStatusDto }) {
+type PayGate = "open" | "waiting-seller" | "nothing-confirmed";
+
+/** Whether the buyer may pay yet: only once no seller part is waiting, and at least one seller confirmed. */
+export function payGate(subOrders?: Array<{ status: string }>): PayGate {
+  if (!subOrders?.length) return "open";
+  if (subOrders.some((s) => isPendingConfirmation(s.status))) return "waiting-seller";
+  if (subOrders.every((s) => statusIs(s.status, "REJECTED") || statusIs(s.status, "CANCELLED") || statusIs(s.status, "EXPIRED"))) return "nothing-confirmed";
+  return "open";
+}
+
+function PaymentBody({ p, gate = "open" }: { p: BuyerPaymentStatusDto; gate?: PayGate }) {
   const cleared = !!p.clearedAtUtc || p.obligationStatus === "CLEARED";
   const label = OBLIGATION_LABEL[p.obligationStatus] ?? p.obligationStatus.replace(/_/g, " ").toLowerCase();
-  const canSend = !cleared && !NO_MORE_EVIDENCE.has(p.obligationStatus);
+  const held = !cleared && gate !== "open";
+  const canSend = !cleared && !held && !NO_MORE_EVIDENCE.has(p.obligationStatus);
+  const how = p.paymentMethod === "CHEQUE" ? "cheque details" : "bank details";
   return (
     <>
-      {cleared ? (
+      {held ? (
+        <p role="status" className="rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground" data-testid="pay-after-seller">
+          {gate === "waiting-seller" ? (
+            <>
+              <span className="font-medium">Waiting for the seller to confirm your order.</span> Please don&apos;t pay yet. Once the seller confirms (usually within 24 hours), the {how} and the
+              proof upload appear here and we&apos;ll let you know.
+            </>
+          ) : (
+            <>
+              <span className="font-medium">No payment needed.</span> The seller couldn&apos;t supply this order, so there is nothing to pay.
+            </>
+          )}
+        </p>
+      ) : cleared ? (
         <p role="status" className="flex items-center gap-2 rounded-lg bg-success-soft p-3 text-sm font-medium text-success-soft-foreground">
           <CheckCircleIcon className="size-4" weight="fill" aria-hidden /> Payment confirmed{p.clearedAtUtc ? ` on ${formatDateTime(p.clearedAtUtc)}` : ""}
         </p>
@@ -122,8 +152,8 @@ function PaymentBody({ p }: { p: BuyerPaymentStatusDto }) {
         <Amount label="Outstanding" value={formatMoney(p.outstandingAmount, p.currency)} />
       </dl>
       {p.excessAmount > 0 && <p className="text-xs text-muted-foreground">You paid {formatMoney(p.excessAmount, p.currency)} more than needed. StockOut finance will contact you about it.</p>}
-      {!cleared && p.instructions && <PaymentInstructions ins={p.instructions} />}
-      {!cleared && !p.instructions && (
+      {!cleared && !held && p.instructions && <PaymentInstructions ins={p.instructions} />}
+      {!cleared && !held && !p.instructions && (
         <p className="text-sm text-body">
           Reference <span className="font-mono font-semibold text-foreground">{p.paymentReference}</span> · pay by {uaeTime(p.reservationDeadlineUtc)}
         </p>
