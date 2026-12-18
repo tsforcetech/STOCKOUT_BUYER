@@ -1,3 +1,4 @@
+import { showVat, VAT_ENABLED } from "@/lib/tax";
 import * as React from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -208,7 +209,7 @@ function BuyerDetails({ p }: { p: BuyerProfileDto }) {
       </span>,
     ],
   ];
-  if (business)
+  if (business && VAT_ENABLED)
     rows.push([
       "VAT",
       trn ? (
@@ -274,7 +275,7 @@ function ItemsSection({ cart, readiness }: { cart: BuyerCartResponse; readiness:
                 {groupOf(g.sellerId) ? (
                   <>
                     <span className="font-medium text-foreground">{formatMoney(groupOf(g.sellerId)?.groupTotal, readiness?.currency)}</span>
-                    <span className="block text-xs">incl. VAT {formatMoney(groupOf(g.sellerId)?.groupVatAmount, readiness?.currency)}</span>
+                    {showVat(groupOf(g.sellerId)?.groupVatAmount) && <span className="block text-xs">incl. VAT {formatMoney(groupOf(g.sellerId)?.groupVatAmount, readiness?.currency)}</span>}
                   </>
                 ) : (
                   formatMoney(g.groupSubtotal, cart.currency)
@@ -478,12 +479,14 @@ export function OrderSummary({
             </dt>
             <dd className="font-medium text-foreground">{formatMoney(r.totalMaterialSubtotal, r.currency)}</dd>
           </div>
+          {(VAT_ENABLED || showVat(r.estimatedVatAmount)) && (
           <div className="flex justify-between">
             <dt className="text-muted-foreground">{noTax ? "Estimated UAE VAT" : `Estimated UAE VAT (${formatNumber(r.applicableVatRatePercent)}%)`}</dt>
             <dd className="text-foreground">{noTax ? "Not available" : formatMoney(r.estimatedVatAmount, r.currency)}</dd>
           </div>
+          )}
           <div className="flex justify-between">
-            <dt className="text-muted-foreground">{freight != null && !pending ? "Freight delivery (incl. VAT)" : "Delivery"}</dt>
+            <dt className="text-muted-foreground">{freight != null && !pending ? (VAT_ENABLED ? "Freight delivery (incl. VAT)" : "Freight delivery") : "Delivery"}</dt>
             <dd className={freight != null && !pending ? "text-foreground" : "text-right text-muted-foreground"}>
               {pending === "vehicle" ? "Choose a vehicle" : pending === "address" || freight == null ? "Choose an address" : formatMoney(freight, r.currency)}
             </dd>
@@ -739,7 +742,7 @@ export default function CheckoutPage() {
         <ArrowLeftIcon className="size-4" aria-hidden /> Back to cart
       </Link>
       <h1 className="mt-1 font-heading text-[28px] font-bold text-foreground sm:text-[32px]">Checkout</h1>
-      <p className="mb-6 mt-1 text-sm text-muted-foreground">Review your order. Prices, VAT and stock are confirmed by StockOut, not calculated in your browser.</p>
+      <p className="mb-6 mt-1 text-sm text-muted-foreground">Review your order. Prices{VAT_ENABLED ? ", VAT" : ""} and stock are confirmed by StockOut, not calculated in your browser.</p>
       {changed && <ChangedNotice onReload={reload} />}
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="min-w-0 space-y-4">
@@ -826,7 +829,7 @@ export function VehiclePicker({ options, selectedId, currency, onSelect }: { opt
               </span>
               <span className="mt-1 font-heading text-base font-bold text-foreground">{formatMoney(o.customerDeliveryCharge, o.currency || currency)}</span>
               <span className="text-xs text-muted-foreground">
-                {o.isEligible ? (o.etaMinutes != null ? `Pickup in about ${Math.round(o.etaMinutes)} ${o.etaUnit || "min"}` : "VAT included") : SUITABILITY_TEXT[o.suitabilityStatus] ?? o.ineligibilityReason ?? "Not available"}
+                {o.isEligible ? (o.etaMinutes != null ? `Pickup in about ${Math.round(o.etaMinutes)} ${o.etaUnit || "min"}` : VAT_ENABLED ? "VAT included" : "Price confirmed") : SUITABILITY_TEXT[o.suitabilityStatus] ?? o.ineligibilityReason ?? "Not available"}
               </span>
             </label>
           );

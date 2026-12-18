@@ -1,3 +1,4 @@
+import { VAT_ENABLED } from "@/lib/tax";
 import * as React from "react";
 import { FREIGHT_FEE_AED, showsFreight } from "@/lib/orders/freight";
 import { CheckIcon, MinusIcon, PlusIcon, ShoppingCartSimpleIcon, TrashIcon, TruckIcon } from "@phosphor-icons/react";
@@ -192,10 +193,10 @@ export function AddToCart({ listing }: { listing: AddToCartListing }) {
           <span>
             {FREIGHT_FEE_AED != null ? (
               <>
-                Delivered to your site: <span className="font-medium text-foreground">{formatMoney(FREIGHT_FEE_AED, "AED")} per order</span>, VAT included. One charge for the whole order, however many sellers.
+                Delivered to your site: <span className="font-medium text-foreground">{formatMoney(FREIGHT_FEE_AED, "AED")} per order</span>{VAT_ENABLED ? ", VAT included" : ""}. One charge for the whole order, however many sellers.
               </>
             ) : (
-              <>Delivered to your site. The delivery price is quoted at checkout once you choose your address, VAT included.</>
+              <>Delivered to your site. The delivery price is quoted at checkout once you choose your address{VAT_ENABLED ? ", VAT included" : ""}.</>
             )}
           </span>
         </p>

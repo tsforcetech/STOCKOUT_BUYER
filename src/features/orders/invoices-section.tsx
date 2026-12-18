@@ -1,3 +1,4 @@
+import { showVat, VAT_ENABLED } from "@/lib/tax";
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DownloadSimpleIcon, EyeIcon, FileTextIcon, ReceiptIcon, WarningIcon } from "@phosphor-icons/react";
@@ -15,12 +16,12 @@ import { invoiceKeys, invoicesService } from "@/services/invoices.service";
 
 const DOC_LABEL: Record<string, string> = {
   PURCHASE_ORDER: "Purchase order",
-  STOCKOUT_BUYER_TAX_INVOICE: "StockOut tax invoice",
+  STOCKOUT_BUYER_TAX_INVOICE: VAT_ENABLED ? "StockOut tax invoice" : "StockOut invoice",
   PAYOUT_STATEMENT: "Payout statement",
-  SELLER_MATERIALS_TAX_INVOICE: "Tax invoice",
-  SELLER_MATERIALS_COMMERCIAL_INVOICE: "Invoice (seller not VAT registered)",
+  SELLER_MATERIALS_TAX_INVOICE: VAT_ENABLED ? "Tax invoice" : "Invoice",
+  SELLER_MATERIALS_COMMERCIAL_INVOICE: VAT_ENABLED ? "Invoice (seller not VAT registered)" : "Invoice",
   STOCKOUT_SERVICE_CHARGE_INVOICE: "StockOut service charge invoice",
-  STOCKOUT_DELIVERY_TAX_INVOICE: "Delivery tax invoice",
+  STOCKOUT_DELIVERY_TAX_INVOICE: VAT_ENABLED ? "Delivery tax invoice" : "Delivery invoice",
   MATERIALS_CREDIT_NOTE: "Credit note",
   SERVICE_CHARGE_CREDIT_NOTE: "Service charge credit note",
   DELIVERY_CREDIT_NOTE: "Delivery credit note",
@@ -93,7 +94,7 @@ function InvoiceRow({ doc, pdf }: { doc: InvoiceSummaryDto; pdf: (inline: boolea
       </div>
       <div className="text-right">
         <p className="font-semibold text-foreground">{(credit ? "−" : "") + formatMoney(doc.grossTotal, doc.currency)}</p>
-        <p className="text-[11px] text-muted-foreground">incl. VAT {formatMoney(doc.totalVat, doc.currency)}</p>
+        {showVat(doc.totalVat) && <p className="text-[11px] text-muted-foreground">incl. VAT {formatMoney(doc.totalVat, doc.currency)}</p>}
       </div>
       <div className="flex w-full justify-end gap-1 sm:w-auto">
         {ready ? (
@@ -151,7 +152,7 @@ export function BuyerOrderInvoices({ orderId, rev01 = false }: { orderId: string
       <h2 className="font-heading text-lg font-bold text-foreground">Orders &amp; invoices</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         {rev01
-          ? "You buy from StockOut: your purchase order comes first, and StockOut's tax invoice follows once the seller confirms your paid order."
+          ? "You buy from StockOut: your purchase order comes first, and StockOut's invoice follows once the seller confirms your paid order."
           : "Each seller invoices its own materials; StockOut invoices the delivery."}
       </p>
       {failed ? (
@@ -221,9 +222,9 @@ export function SettlementStatement({ s }: { s: SellerSettlementStatementDto }) 
     <div>
       <h3 className="font-heading text-base font-bold text-foreground">Payout statement</h3>
       <dl className="mt-2 space-y-1 text-sm">
-        <Line label="Materials (incl. VAT)" value={s.materialGrossProceeds} />
+        <Line label={VAT_ENABLED ? "Materials (incl. VAT)" : "Materials"} value={s.materialGrossProceeds} />
         {s.approvedMaterialRefunds > 0 && <Line label="Refunds to the buyer" value={s.approvedMaterialRefunds} minus />}
-        <Line label="StockOut service charge (incl. VAT)" value={s.serviceChargeNet + s.serviceChargeVat - s.serviceChargeCreditAdjustments} minus />
+        <Line label={showVat(s.serviceChargeVat) ? "StockOut service charge (incl. VAT)" : "StockOut service charge"} value={s.serviceChargeNet + s.serviceChargeVat - s.serviceChargeCreditAdjustments} minus />
         {s.deliveryLiabilityDeductions > 0 && <Line label="Delivery charge you pay (cancellation)" value={s.deliveryLiabilityDeductions} minus />}
         <Line label="Your payout" value={s.netPayoutAmount} strong />
       </dl>

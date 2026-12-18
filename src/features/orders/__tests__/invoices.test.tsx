@@ -27,8 +27,8 @@ describe("buyer order invoices (INVOICE-01-FINAL)", () => {
     vi.stubGlobal("open", open);
     URL.createObjectURL = vi.fn(() => "blob:x");
     renderWithApp([{ path: "/", element: <BuyerOrderInvoices orderId={ORD} /> }], "/");
-    expect(await screen.findByText("Tax invoice")).toBeInTheDocument();
-    expect(screen.getByText("Delivery tax invoice")).toBeInTheDocument();
+    expect(await screen.findByText("Invoice")).toBeInTheDocument();
+    expect(screen.getByText("Delivery invoice")).toBeInTheDocument();
     expect(screen.getByText(/More invoices for this order are being prepared/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "View INV-1" }));
     await waitFor(() => expect(calls.find((c) => c.url.pathname.endsWith("/1/pdf"))?.url.searchParams.get("inline")).toBe("true"));

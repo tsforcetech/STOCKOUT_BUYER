@@ -1,3 +1,4 @@
+import { showVat } from "@/lib/tax";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { BellIcon, CheckCircleIcon, CreditCardIcon, MapPinIcon, StorefrontIcon, TruckIcon } from "@phosphor-icons/react";
@@ -114,7 +115,7 @@ export default function OrderConfirmationPage() {
               ) : null}
               <Step icon={<StorefrontIcon />} title="Sellers confirm your order" text={by ? `By ${formatDateTime(by)}. We'll let you know as each seller confirms.` : "Usually within 24 hours. We'll let you know as each seller confirms."} />
               {!nonCard && <Step icon={<CreditCardIcon />} title="Your card is charged" text="Only for the items sellers confirm." />}
-              <Step icon={<TruckIcon />} title="StockOut delivers to your site" text={`Freight delivery${o.deliveryAmount + o.deliveryVatAmount > 0 ? ` (${formatMoney(o.deliveryAmount + o.deliveryVatAmount, o.currency)}, VAT included)` : ""}. You then have 5 days to check the goods.`} last />
+              <Step icon={<TruckIcon />} title="StockOut delivers to your site" text={`Freight delivery${o.deliveryAmount + o.deliveryVatAmount > 0 ? ` (${formatMoney(o.deliveryAmount + o.deliveryVatAmount, o.currency)}${showVat(o.deliveryVatAmount) ? ", VAT included" : ""})` : ""}. You then have 5 days to check the goods.`} last />
             </ol>
           </section>
 

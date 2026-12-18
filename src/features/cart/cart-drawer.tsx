@@ -1,3 +1,4 @@
+import { showVat, VAT_ENABLED } from "@/lib/tax";
 import * as React from "react";
 import { useLeavingRows } from "./remove-with-undo";
 import { cn } from "@/lib/utils/cn";
@@ -115,7 +116,7 @@ export function CartDrawer() {
                         server.data.currency,
                       )}
                       note={
-                        server.data.checkoutReadiness.blockers.some((b) => b.code === "TAX_RATE_UNAVAILABLE")
+                        server.data.checkoutReadiness.blockers.some((b) => b.code === "TAX_RATE_UNAVAILABLE") || !showVat(server.data.estimatedVatAmount)
                           ? `${formatNumber(cart.count)} item${cart.count === 1 ? "" : "s"}`
                           : `${formatNumber(cart.count)} item${cart.count === 1 ? "" : "s"} · incl. ${formatMoney(server.data.estimatedVatAmount, server.data.currency)} VAT (${formatNumber(server.data.estimatedVatRatePercent)}%)`
                       }
@@ -190,7 +191,7 @@ export function CartDrawer() {
                     key={currency}
                     label={i === 0 ? "Subtotal" : `Subtotal (${currency})`}
                     amount={formatMoney(total, currency)}
-                    note={i === totals.size - 1 ? `${formatNumber(cart.count)} item${cart.count === 1 ? "" : "s"} · VAT added at checkout` : undefined}
+                    note={i === totals.size - 1 ? `${formatNumber(cart.count)} item${cart.count === 1 ? "" : "s"}${VAT_ENABLED ? " · VAT added at checkout" : ""}` : undefined}
                   />
                 ))}
                 <FooterActions

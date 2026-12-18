@@ -1,3 +1,4 @@
+import { VAT_ENABLED } from "@/lib/tax";
 import { InfoIcon, WarningIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/misc";
 import { isApiError } from "@/lib/api/errors";
@@ -61,11 +62,11 @@ export function CancellationBreakdown({ preview, viewer, loading = false }: { pr
     <section aria-label="What happens to the money" className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <dl className="space-y-1">
         <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Items (incl. VAT)</dt>
+          <dt className="text-muted-foreground">{VAT_ENABLED ? "Items (incl. VAT)" : "Items"}</dt>
           <dd className="text-foreground">{m(preview.totalRefundableItemAmount)}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Delivery (incl. VAT)</dt>
+          <dt className="text-muted-foreground">{VAT_ENABLED ? "Delivery (incl. VAT)" : "Delivery"}</dt>
           <dd className="text-foreground">{m(preview.totalRefundableDeliveryAmount)}</dd>
         </div>
         {preview.totalRetainedDeliveryAmount > 0 && (

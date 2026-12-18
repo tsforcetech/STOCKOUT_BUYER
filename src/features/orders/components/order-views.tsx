@@ -1,4 +1,5 @@
 import { deliveryModeLabel } from "@/lib/orders/delivery-plan";
+import { showVat } from "@/lib/tax";
 import type * as React from "react";
 import { Link } from "react-router";
 import { CaretRightIcon, CheckIcon, LockSimpleIcon, StorefrontIcon } from "@phosphor-icons/react";
@@ -143,13 +144,14 @@ function Lines({ items, link = false }: { items: OrderLineSnapshotDto[]; link?: 
               <p className="line-clamp-2 text-sm font-bold text-foreground">{l.titleSnapshot}</p>
             )}
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {formatNumber(l.quantity)} × {formatMoney(l.unitPrice, l.currency)} · VAT {formatNumber(l.taxRatePercent)}% ({formatMoney(l.taxAmount, l.currency)})
+              {formatNumber(l.quantity)} × {formatMoney(l.unitPrice, l.currency)}
+              {showVat(l.taxAmount) && <> · VAT {formatNumber(l.taxRatePercent)}% ({formatMoney(l.taxAmount, l.currency)})</>}
               {l.isWholeLot && " · whole lot"}
             </p>
           </div>
           <div className="shrink-0 text-right">
             <p className="text-sm font-bold text-foreground">{formatMoney(l.lineTotal, l.currency)}</p>
-            <p className="text-xs text-muted-foreground">excl. VAT {formatMoney(l.lineSubtotal, l.currency)}</p>
+            {showVat(l.taxAmount) && <p className="text-xs text-muted-foreground">excl. VAT {formatMoney(l.lineSubtotal, l.currency)}</p>}
           </div>
         </li>
       ))}
@@ -157,10 +159,11 @@ function Lines({ items, link = false }: { items: OrderLineSnapshotDto[]; link?: 
   );
 }
 
-function Amounts({ rows, currency }: { rows: Array<[string, number, boolean?]>; currency: string }) {
+/** Amount rows; a row marked `vat` is hidden while VAT is off and the API returns no VAT for it. */
+function Amounts({ rows, currency }: { rows: Array<[string, number, boolean?, "vat"?]>; currency: string }) {
   return (
     <dl className="space-y-2 text-sm">
-      {rows.map(([label, value, total]) => (
+      {rows.filter(([, value, , vat]) => !vat || showVat(value)).map(([label, value, total]) => (
         <div key={label} className={total ? "flex justify-between border-t border-border pt-2" : "flex justify-between"}>
           <dt className={total ? "font-medium text-foreground" : "text-muted-foreground"}>{label}</dt>
           <dd className={total ? "font-heading text-xl font-bold text-foreground" : "text-foreground"}>{formatMoney(value, currency)}</dd>
@@ -251,7 +254,7 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
                   currency={order.currency}
                   rows={[
                     ["Materials", s.materialSubtotal],
-                    ["VAT", rev01 && s.buyerMaterialVatAmount != null ? s.buyerMaterialVatAmount : s.applicableMaterialVat],
+                    ["VAT", rev01 && s.buyerMaterialVatAmount != null ? s.buyerMaterialVatAmount : s.applicableMaterialVat, false, "vat"],
                     [rev01 ? "Total" : "Seller total", s.subOrderTotal, true],
                   ]}
                 />
@@ -273,9 +276,9 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
           currency={order.currency}
           rows={[
             ["Materials", order.aggregateMaterialAmount],
-            ["VAT on materials", order.applicableMaterialVat],
+            ["VAT on materials", order.applicableMaterialVat, false, "vat"],
             ["Delivery", order.deliveryAmount],
-            ["VAT on delivery", order.deliveryVatAmount],
+            ["VAT on delivery", order.deliveryVatAmount, false, "vat"],
             ["Total payable", order.totalPayableAmount, true],
           ]}
         />
@@ -287,10 +290,10 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
         {order.paymentReference && <p className="break-all text-xs text-muted-foreground">Payment reference {order.paymentReference}</p>}
         {rev01 && (
           <p className="rounded-lg bg-surface-muted p-3 text-xs leading-5 text-body" data-testid="rev01-note">
-            You&apos;re buying from StockOut. StockOut buys these items from the seller and resells them to you, so your tax invoice comes from StockOut.
+            You&apos;re buying from StockOut. StockOut buys these items from the seller and resells them to you, so your invoice comes from StockOut.
           </p>
         )}
-        <p className="rounded-lg bg-cream p-3 text-xs leading-5 text-body">Amounts are shown as recorded on the order. This page isn&apos;t a tax invoice.</p>
+        <p className="rounded-lg bg-cream p-3 text-xs leading-5 text-body">Amounts are shown as recorded on the order. This page isn&apos;t an invoice.</p>
         <DeliveryAddressCard order={order} />
         <CancelOrderCard order={order} />
       </aside>
@@ -445,7 +448,7 @@ export function SellerSubOrderDetail({ sub, actions, children }: { sub: SellerSu
         <section className="overflow-hidden rounded-2xl border border-border bg-surface" aria-label="Items">
           <Lines items={sub.items} />
           <div className="border-t border-border px-4 py-3">
-            <Amounts currency={currency} rows={[["Materials", sub.materialSubtotal], ["VAT", sub.applicableMaterialVat], ["Seller total", sub.subOrderTotal, true]]} />
+            <Amounts currency={currency} rows={[["Materials", sub.materialSubtotal], ["VAT", sub.applicableMaterialVat, false, "vat"], ["Seller total", sub.subOrderTotal, true]]} />
           </div>
         </section>
         {isRev01(sub) && <SellerRev01Payout sub={sub} currency={currency} />}
@@ -505,7 +508,7 @@ function SellerRev01Payout({ sub, currency }: { sub: SellerSubOrderDto; currency
           rows={[
             ["Your invoice to StockOut", sub.sellerInvoiceAmount ?? 0],
             ...(sub.sellerMaterialVatAmount ? ([["of which VAT", sub.sellerMaterialVatAmount]] as [string, number][]) : []),
-            ["StockOut service charge (incl. VAT)", -fee],
+            [showVat(sub.serviceChargeVatAmount) ? "StockOut service charge (incl. VAT)" : "StockOut service charge", -fee],
             ["Expected payout", sub.expectedSellerPayoutAmount ?? 0, true],
           ]}
         />

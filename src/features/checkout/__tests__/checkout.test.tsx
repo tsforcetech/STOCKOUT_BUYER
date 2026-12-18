@@ -141,7 +141,7 @@ describe("Stage 8C checkout readiness", () => {
     const buyer = await screen.findByRole("region", { name: "Buyer" });
     expect(await within(buyer).findByText("MUHAMMED HAKEEM M")).toBeInTheDocument();
     expect(within(buyer).getByText("Identity verified")).toBeInTheDocument();
-    expect(within(buyer).getByText("Not VAT registered")).toBeInTheDocument();
+    expect(within(buyer).queryByText(/VAT/)).not.toBeInTheDocument(); // StockOut not VAT registered yet: no VAT row
     expect(within(buyer).queryByText(/not provided/i)).not.toBeInTheDocument();
     expect(within(buyer).queryByText(/^verified$/)).not.toBeInTheDocument(); // no stray status chip
   });

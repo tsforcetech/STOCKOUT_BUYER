@@ -1,3 +1,4 @@
+import { VAT_ENABLED } from "@/lib/tax";
 import { useAuthDialog } from "@/features/auth/auth-dialog";
 import { FREIGHT_FEE_AED } from "@/lib/orders/freight";
 import { useLeavingRows } from "./remove-with-undo";
@@ -133,7 +134,7 @@ function GuestCartPage() {
               </div>
             ))}
             <div className="flex justify-between text-muted-foreground">
-              <dt>Freight delivery (incl. VAT)</dt>
+              <dt>{VAT_ENABLED ? "Freight delivery (incl. VAT)" : "Freight delivery"}</dt>
               <dd>{FREIGHT_FEE_AED != null ? `${formatMoney(FREIGHT_FEE_AED, "AED")} per order` : "Quoted at checkout"}</dd>
             </div>
           </dl>

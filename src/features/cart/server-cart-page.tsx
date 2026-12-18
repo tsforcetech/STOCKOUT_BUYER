@@ -1,3 +1,4 @@
+import { showVat, VAT_ENABLED } from "@/lib/tax";
 import * as React from "react";
 import { FREIGHT_FEE_AED, showsFreight } from "@/lib/orders/freight";
 import { Link } from "react-router";
@@ -185,13 +186,15 @@ function Summary({ cart, onClear, busy }: { cart: BuyerCartResponse; onClear: ()
             </dt>
             <dd className="font-medium text-foreground">{formatMoney(cart.totalSubtotal, cart.currency)}</dd>
           </div>
+          {(VAT_ENABLED || showVat(cart.estimatedVatAmount)) && (
           <div className="flex justify-between">
             <dt className="text-muted-foreground">{noTax ? "Estimated VAT" : `Estimated VAT (${formatNumber(cart.estimatedVatRatePercent)}%)`}</dt>
             <dd className="text-foreground">{noTax ? "Not available" : formatMoney(cart.estimatedVatAmount, cart.currency)}</dd>
           </div>
+          )}
           {(freight > 0 || quotedAtCheckout) && (
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Freight delivery (incl. VAT)</dt>
+              <dt className="text-muted-foreground">{VAT_ENABLED ? "Freight delivery (incl. VAT)" : "Freight delivery"}</dt>
               <dd className={quotedAtCheckout ? "text-muted-foreground" : "text-foreground"}>{quotedAtCheckout ? "Quoted at checkout" : formatMoney(freight, cart.currency)}</dd>
             </div>
           )}
