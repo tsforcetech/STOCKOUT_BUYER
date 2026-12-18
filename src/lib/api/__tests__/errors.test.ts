@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiErrorFromResponse, getErrorMessage, normaliseFieldName, parseErrorBody } from "../errors";
+import { apiErrorFromResponse, defaultMessageFor, EMAIL_SEND_FAILED, getErrorMessage, normaliseFieldName, parseErrorBody } from "../errors";
 
 describe("parseErrorBody", () => {
   it("reads user-organization / catalog { error, message }", () => {
@@ -64,5 +64,18 @@ describe("normaliseFieldName", () => {
   it("handles prefixes and nested paths", () => {
     expect(normaliseFieldName("request.DisplayName")).toBe("displayName");
     expect(normaliseFieldName("Invitations[0].Email")).toBe("invitations[0].email");
+  });
+});
+
+describe("customers never see technical server text", () => {
+  const raw = "Branded auth template retrieval failed for 'AUTH_EMAIL_VERIFICATION_CODE' (TemplateResponseInvalid: TEMPLATE_CONTRACT_INVALID).";
+  it("an email template failure becomes a plain 'couldn't send the email' message, for 4xx and 5xx", () => {
+    expect(apiErrorFromResponse(400, { detail: raw }, {}).message).toBe(EMAIL_SEND_FAILED);
+    expect(apiErrorFromResponse(500, { detail: raw }, {}).message).toBe(EMAIL_SEND_FAILED);
+    expect(apiErrorFromResponse(422, { error: { code: "X", message: raw } }, {}).message).toBe(EMAIL_SEND_FAILED);
+  });
+  it("other internal text falls back to the default message; normal messages pass through", () => {
+    expect(apiErrorFromResponse(400, { detail: "System.InvalidOperationException: Sequence contains no elements" }, {}).message).toBe(defaultMessageFor("http"));
+    expect(apiErrorFromResponse(409, { detail: "An account with this email already exists." }, {}).message).toBe("An account with this email already exists.");
   });
 });

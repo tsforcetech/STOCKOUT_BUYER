@@ -166,6 +166,25 @@ export function defaultMessageFor(kind: ApiErrorKind): string {
   return DEFAULT_MESSAGES[kind];
 }
 
+/** Server text that is clearly internal (exception names, template/delivery failures, stack frames, code dumps). */
+const TECHNICAL = [
+  /Exception\b/,
+  /\b(Emcore|System|Microsoft|Npgsql)\.[A-Z]/,
+  /\bat [\w.]+\(/,
+  /\(\s*[A-Za-z]+\s*:\s*[A-Z0-9_]{3,}\s*\)/,
+  /\btemplate\b.*\b(retrieval|invalid|failed|contract)\b/i,
+];
+const EMAIL_DELIVERY = /\b(email|template|smtp|delivery|mail)\b/i;
+export const EMAIL_SEND_FAILED =
+  "We couldn't send the email right now. Please wait a minute and tap Resend code. If it still doesn't arrive, contact info@stockoutme.com.";
+
+/** Replaces internal server text with a plain message, so customers never see technical errors. */
+export function customerMessage(message: string | undefined, fallback: string): string | undefined {
+  if (!message) return message;
+  if (!TECHNICAL.some((r) => r.test(message))) return message;
+  return EMAIL_DELIVERY.test(message) ? EMAIL_SEND_FAILED : fallback;
+}
+
 export function apiErrorFromResponse(
   status: number,
   body: unknown,
@@ -175,7 +194,9 @@ export function apiErrorFromResponse(
   const kind = kindForStatus(status, Boolean(parsed.fieldErrors));
   const retryAfter = headers.retryAfter ? Number.parseInt(headers.retryAfter, 10) : undefined;
   // Never surface raw server stack traces / internal messages for 5xx.
-  const message = status >= 500 ? DEFAULT_MESSAGES[kind] : (parsed.message ?? DEFAULT_MESSAGES[kind]);
+  // An email that could not be sent (any status) gets the plain "couldn't send the email" message.
+  const cleaned = customerMessage(parsed.message, DEFAULT_MESSAGES[kind]);
+  const message = cleaned === EMAIL_SEND_FAILED ? cleaned : status >= 500 ? DEFAULT_MESSAGES[kind] : (cleaned ?? DEFAULT_MESSAGES[kind]);
   return new ApiError({
     kind,
     status,
