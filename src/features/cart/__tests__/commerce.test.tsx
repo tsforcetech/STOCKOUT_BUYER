@@ -256,6 +256,27 @@ describe("FE18-03 add several saved items in one request", () => {
   });
 });
 
+describe("FE18-03 buy again", () => {
+  it("adds all whole-quantity lines in one batch request; a fractional line is reported, not rounded", async () => {
+    const { BuyAgain } = await import("@/features/orders/buy-again");
+    signIn();
+    const ln = (id: string, title: string, quantity: number) => ({ orderLineId: `ol-${id}`, listingId: id, sellerId: S1, titleSnapshot: title, thumbnailUrlSnapshot: null, quantity, unitPrice: 10, currency: "AED" });
+    const order = { orderId: "o-1", subOrders: [{ sellerTradingName: "Apex", sellerLegalName: null, items: [ln(L1, "Steel pipe", 3), ln(L2, "Copper cable", 2.5)] }] } as never;
+    const { calls } = mockFetch([
+      ...sessionRoutes([]),
+      cartRoute(() => ({ body: cart() })),
+      { method: "POST", path: "/api/v1/buyer/cart/items/batch", respond: () => ({ body: { totalRequested: 1, succeededCount: 1, failedCount: 0, cart: cart(), results: [{ listingId: L1, requestedQuantity: 3, success: true, code: "", message: "", availableQuantity: 9, unitPrice: 10 }] } }) },
+    ]);
+    page(<BuyAgain order={order} />, "/o");
+    await userEvent.click(await screen.findByRole("button", { name: /Buy again/ }));
+    await waitFor(() => expect(calls.filter((c) => c.url.pathname.endsWith("/items/batch"))).toHaveLength(1));
+    const post = calls.find((c) => c.url.pathname.endsWith("/items/batch"))!;
+    expect(post.body).toEqual({ items: [{ listingId: L1, sellerId: S1, quantity: 3 }] });
+    expect(post.headers.get("X-Idempotency-Key")).toMatch(/^buy-again-o-1-/);
+    expect(calls.some((c) => c.method === "POST" && c.url.pathname.endsWith("/cart/items"))).toBe(false);
+  });
+});
+
 describe("Stage 8A.2 mini cart (signed in)", () => {
   it("keeps the quantity stepper and changes the server quantity", async () => {
     const { CartDrawer } = await import("../cart-drawer");
