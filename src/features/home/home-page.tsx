@@ -19,7 +19,6 @@ import { SELLER_SIGNUP_REASON } from "@/features/auth/seller-signup";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { ListingCount } from "@/features/categories/listing-count";
-import { diversify } from "@/features/listings/lib/diversify";
 import { searchService } from "@/services/search.service";
 import type { ListingSearchCard } from "@/api/types/search";
 import { useCategoryCounts } from "@/features/categories/category-counts";
@@ -106,19 +105,10 @@ const PROMISES = [
 ] as const;
 
 /**
- * "Recommended for you": ONE search (newest 100) mixed so no category or seller repeats side by side. A real
- * recommendations endpoint is requested from the backend (handoff 16 Dec, item 6).
+ * "Recommended for you" (FE19-03): the backend recommendations, rendered exactly as returned (already diversified
+ * server-side). No padding and no substitute list: if the endpoint fails, the rail shows the error with a retry.
  */
-const recommendedMix = (items: ListingSearchCard[]) => diversify(items, 20);
-/** FE16: the backend recommendations (already diversified); if that endpoint fails, the newest-100 mix above. */
-const recommended = async (signal: AbortSignal): Promise<ListingSearchCard[]> => {
-  try {
-    return (await searchService.recommendations({ limit: 20 }, signal)).items;
-  } catch (e) {
-    if (signal.aborted) throw e;
-    return recommendedMix((await searchService.listings({ sort: "date_desc", pageSize: 100 }, signal)).items);
-  }
-};
+const recommended = async (signal: AbortSignal): Promise<ListingSearchCard[]> => (await searchService.recommendations({ limit: 20 }, signal)).items;
 
 export default function HomePage() {
   useSeo({

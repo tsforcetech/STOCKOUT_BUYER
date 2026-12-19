@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { searchService } from "@/services/search.service";
+import { searchService, type CategoryStatsResponse } from "@/services/search.service";
 import { catalogService } from "@/services/catalog.service";
 import type { PublicCategoryTreeResponse } from "@/api/types/catalog-taxonomy";
 
@@ -13,6 +13,35 @@ const FACET_CAP = 50;
  *   buckets); otherwise it would undercount, so it stays hidden until the backend's category-stats endpoint exists
  *   (backend handoff 16 Dec, item 5). Never one request per category: that hits the gateway rate limit (HTTP 429).
  */
+type CategoryUnit = CategoryStatsResponse["categories"][number]["units"][number];
+
+const statsQuery = {
+  queryKey: ["search", "category-stats"],
+  queryFn: ({ signal }: { signal: AbortSignal }) => searchService.categoryStats({}, signal),
+  staleTime: 5 * 60_000,
+  retry: false,
+} as const;
+
+/**
+ * FE19-02: sellable quantity per unit for each category, exactly as category-stats returns it. Units are never
+ * added together (a box and a metre are not comparable); a category with no stats has no entry.
+ */
+export function useCategoryUnits(): Map<string, CategoryUnit[]> {
+  const stats = useQuery(statsQuery);
+  const units = new Map<string, CategoryUnit[]>();
+  for (const c of stats.data?.categories ?? []) {
+    const list = (c.units ?? []).filter((u) => Number(u.sellableQuantity) > 0).sort((a, b) => Number(b.sellableQuantity) - Number(a.sellableQuantity));
+    if (list.length) units.set(c.categoryId, list);
+  }
+  return units;
+}
+
+/** "192 box · 1,250 m" — each unit on its own, largest first; fractions are shown as returned (up to 3 decimals), never rounded to whole. */
+export function formatCategoryUnits(units: CategoryUnit[], max = 3): string {
+  const shown = units.slice(0, max).map((u) => `${Number(u.sellableQuantity).toLocaleString("en-AE", { maximumFractionDigits: 3 })} ${u.symbol || u.name}`);
+  return units.length > max ? `${shown.join(" · ")} · +${units.length - max} more` : shown.join(" · ");
+}
+
 export function useCategoryCounts(): Map<string, number> {
   const tree = useQuery({
     queryKey: ["catalog", "tree"],
@@ -20,12 +49,7 @@ export function useCategoryCounts(): Map<string, number> {
     staleTime: 10 * 60_000,
   });
   // FE16: the backend's category-stats endpoint is the source when it answers; the facet below is the fallback.
-  const stats = useQuery({
-    queryKey: ["search", "category-stats"],
-    queryFn: ({ signal }) => searchService.categoryStats({}, signal),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  const stats = useQuery(statsQuery);
   const facets = useQuery({
     queryKey: ["search", "category-facets"],
     queryFn: ({ signal }) => searchService.listings({ page: 1, pageSize: 1 }, signal).then((r) => r.facets.categories),

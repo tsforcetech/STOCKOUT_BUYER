@@ -9,7 +9,7 @@ import { categoryIcon } from "./category-icon";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { useSeo } from "@/lib/seo/use-seo";
-import { useCategoryCounts } from "./category-counts";
+import { formatCategoryUnits, useCategoryCounts, useCategoryUnits } from "./category-counts";
 import { ListingCount } from "./listing-count";
 
 function Children({ nodes, counts }: { nodes: PublicCategoryTreeResponse[]; counts: Map<string, number> }) {
@@ -41,6 +41,7 @@ export default function CategoriesPage() {
   });
   const q = useQuery({ queryKey: ["catalog", "tree"], queryFn: ({ signal }) => catalogService.categoryTree(signal), staleTime: 10 * 60_000 });
   const counts = useCategoryCounts();
+  const units = useCategoryUnits();
   return (
     <div className="mx-auto max-w-[1336px] px-4 py-10 sm:px-6">
       <h1 className="font-heading text-[28px] font-bold leading-9 text-foreground sm:text-[34px] sm:leading-[42px]">Browse all categories</h1>
@@ -69,6 +70,11 @@ export default function CategoriesPage() {
                       {counts.has(root.categoryId) && (
                         <span className="block text-xs text-muted-foreground" data-testid="category-count">
                           <ListingCount n={counts.get(root.categoryId)!} />
+                        </span>
+                      )}
+                      {units.has(root.categoryId) && (
+                        <span className="block text-xs text-muted-foreground" data-testid="category-units" title="Quantity available now, per unit">
+                          {formatCategoryUnits(units.get(root.categoryId)!)} available
                         </span>
                       )}
                     </span>

@@ -18,6 +18,7 @@ import {
 import { ErrorState } from "@/components/feedback/states";
 import { Skeleton } from "@/components/ui/misc";
 import { listingsService } from "@/services/listings.service";
+import { searchService } from "@/services/search.service";
 import { isApiError } from "@/lib/api/errors";
 import { formatMoney, formatNumber, humanize } from "@/lib/utils/format";
 import { searchHref } from "@/features/search/lib/search-params";
@@ -325,6 +326,14 @@ export default function ListingDetailPage() {
         query={{ q: sameItemQuery(l.title), categoryId: l.categoryId }}
         select={otherSellers}
         viewAllHref={searchHref({ q: sameItemQuery(l.title), categoryId: l.categoryId })}
+      />
+      <ListingRail
+        title="Recommended for you"
+        query={{}}
+        fetchKey={`recommendations-excluding-${l.listingId}`}
+        fetcher={async (signal) => (await searchService.recommendations({ limit: 20, excludeListingId: l.listingId }, signal)).items}
+        select={(items) => items.filter((i) => i.listingId !== l.listingId)}
+        viewAllHref="/search"
       />
       <ListingRail title="More from this seller" query={{ sellerId: l.seller.sellerId, sort: "date_desc" }} viewAllHref={searchHref({ sellerId: l.seller.sellerId })} />
       <ListingRail title={`More in ${l.categoryName}`} query={{ categoryId: l.categoryId, sort: "date_desc" }} viewAllHref={categoryPath(l.categoryName)} />
