@@ -1,6 +1,6 @@
 import { http } from "@/lib/api/client";
 import { getErrorMessage, isApiError } from "@/lib/api/errors";
-import type { BuyerPaymentStatusDto, PaymentEvidenceDto, SubmitPaymentEvidenceRequest } from "@/api/types/non-card-payment";
+import type { BuyerPaymentStatusDto, PaymentEvidenceDto, SubmitPaymentEvidenceRequest, SwitchPaymentMethodRequest, SwitchPaymentMethodResponse } from "@/api/types/non-card-payment";
 
 const seg = encodeURIComponent;
 
@@ -8,6 +8,9 @@ const seg = encodeURIComponent;
 export const nonCardPaymentService = {
   status: (orderId: string, signal?: AbortSignal) => http.get<BuyerPaymentStatusDto>(`/api/v1/buyer/orders/${seg(orderId)}/payment`, { signal }),
   submitEvidence: (orderId: string, body: SubmitPaymentEvidenceRequest) => http.post<PaymentEvidenceDto>(`/api/v1/buyer/orders/${seg(orderId)}/payment-evidence`, body),
+  /** FE18-08 method switch (bank transfer <-> cheque) on the same unpaid obligation. One idempotency key per intent. */
+  switchMethod: (orderId: string, body: SwitchPaymentMethodRequest, idempotencyKey: string) =>
+    http.post<SwitchPaymentMethodResponse>(`/api/v1/buyer/orders/${seg(orderId)}/payment-method`, { ...body, idempotencyKey }, { idempotencyKey }),
 };
 
 export const nonCardPaymentKeys = { status: (orderId: string) => ["buyer", "orders", orderId, "payment"] as const };
@@ -36,6 +39,8 @@ export const NON_CARD_MESSAGES: Record<string, string> = {
   ORDER_PLACEMENT_IDEMPOTENCY_CONFLICT: "This order request changed while it was being sent. Check My orders before trying again.",
   CONCURRENCY_CONFLICT: "This changed while you were looking at it. Reload and try again.",
   PAYABLE_TOTAL_MISMATCH: "Your total changed. Check the updated total, then try again.",
+  PAYMENT_METHOD_CHANGE_NOT_ALLOWED: "The payment method can't be changed any more (proof was already sent or the payment is being checked). Reload to see the latest.",
+  SELLER_CONFIRMATION_PENDING: "Please wait until the seller confirms your order. You can pay or change the payment method after that.",
   CHECKOUT_NOT_READY: "Your cart isn't ready for checkout. Fix the items marked above first.",
 };
 export const nonCardMessage = (e: unknown, fallback?: Record<string, string>) =>

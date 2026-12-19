@@ -148,6 +148,12 @@ function Lines({ items, link = false }: { items: OrderLineSnapshotDto[]; link?: 
               {showVat(l.taxAmount) && <> · VAT {formatNumber(l.taxRatePercent)}% ({formatMoney(l.taxAmount, l.currency)})</>}
               {l.isWholeLot && " · whole lot"}
             </p>
+            {l.orderedQuantity != null && l.acceptedQuantity != null && l.acceptedQuantity < l.orderedQuantity && (
+              <p className="mt-1 text-xs font-medium text-warning-soft-foreground" data-testid="partial-line">
+                Seller accepted {formatNumber(l.acceptedQuantity)} of {formatNumber(l.orderedQuantity)}
+                {l.partialRejectionReason ? ` · ${l.partialRejectionReason}` : ""}
+              </p>
+            )}
           </div>
           <div className="shrink-0 text-right">
             <p className="text-sm font-bold text-foreground">{formatMoney(l.lineTotal, l.currency)}</p>

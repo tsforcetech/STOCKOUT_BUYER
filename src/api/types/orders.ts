@@ -34,6 +34,11 @@ export interface OrderLineSnapshotDto {
   titleSnapshot: string;
   thumbnailUrlSnapshot: string | null;
   quantity: number;
+  /** FE18-08C (Rev02): ordered vs seller-accepted quantities. Absent on older responses. */
+  orderedQuantity?: number | null;
+  acceptedQuantity?: number | null;
+  rejectedQuantity?: number | null;
+  partialRejectionReason?: string | null;
   unitPrice: number;
   currency: string;
   taxRatePercent: number;
@@ -142,6 +147,25 @@ export interface SellerSubOrderDto {
   payoutDueDateUtc?: IsoDateTime | null;
   bankPayoutReference?: string | null;
   bankPayoutConfirmedAtUtc?: IsoDateTime | null;
+  /** FE18-08 (Rev02): server-decided state; never computed in the browser. */
+  allowedOperations?: string[];
+  awaitingSellerConfirmation?: boolean;
+  payableFromUtc?: IsoDateTime | null;
+  orderedMaterialSubtotal?: number | null;
+  acceptedMaterialSubtotal?: number | null;
+  isPartiallyConfirmed?: boolean;
+  partialRejectionReason?: string | null;
+  /** FE18-09 seller's own invoice to StockOut (private; never shown to the buyer). */
+  sellerInvoiceFileAssetId?: Guid | null;
+  sellerInvoiceNumber?: string | null;
+  sellerInvoiceUploadedAtUtc?: IsoDateTime | null;
+}
+
+/** C# SellerConfirmOrderLineRequestDto (FE18-08C). Lines left out are accepted in full. */
+export interface SellerConfirmLine {
+  orderLineId: Guid;
+  acceptedQuantity: number;
+  partialReason?: string;
 }
 
 /**

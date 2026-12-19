@@ -100,7 +100,7 @@ export function NonCardPaymentPanel({ orderId, subOrders }: { orderId: string; s
           </button>
         </p>
       ) : (
-        <PaymentBody p={p} gate={payGate(subOrders)} />
+        <PaymentBody p={p} gate={p.awaitingSellerConfirmation ? "waiting-seller" : payGate(subOrders)} />
       )}
     </section>
   );
@@ -181,6 +181,7 @@ function PaymentBody({ p, gate = "open" }: { p: BuyerPaymentStatusDto; gate?: Pa
           </ul>
         </div>
       )}
+      {!cleared && <SwitchMethod p={p} />}
       {canSend && <EvidenceForm p={p} />}
     </>
   );
@@ -198,6 +199,86 @@ function Amount({ label, value }: { label: string; value: string }) {
 const today = () => new Date().toISOString().slice(0, 10);
 /** A calendar date the buyer picked → midnight UTC of that date (the server compares dates). */
 const dateUtc = (d: string) => (d ? `${d}T00:00:00Z` : null);
+
+const METHOD_NAME: Record<string, string> = { BANK_TRANSFER: "bank transfer", CHEQUE: "cheque" };
+
+/**
+ * FE18-08 payment method switch: only what the server lists in allowedMethodChanges (bank transfer <-> cheque on an
+ * unpaid obligation with no proof sent). Same reference, amount and deadline; the panel reloads for new instructions.
+ * On 409 we reload and show why; we never retry by ourselves.
+ */
+export function SwitchMethod({ p }: { p: BuyerPaymentStatusDto }) {
+  const qc = useQueryClient();
+  const targets = (p.allowedMethodChanges ?? []).filter((m) => m !== p.paymentMethod);
+  const [confirming, setConfirming] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [done, setDone] = React.useState<string | null>(null);
+  // One key per chosen target; a retry of the same choice reuses it, a different choice gets a new one.
+  const keys = React.useRef<Record<string, string>>({});
+  if (!targets.length && !done) return null;
+
+  const go = async (target: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const key = (keys.current[target] ??= `pay-method-${newId()}`);
+    try {
+      await nonCardPaymentService.switchMethod(p.orderId, { paymentMethod: target }, key);
+      setDone(target);
+      setConfirming(null);
+      delete keys.current[target];
+    } catch (e) {
+      setError(nonCardMessage(e));
+      if (isApiError(e) && e.status === 409) setConfirming(null);
+    } finally {
+      setBusy(false);
+      void qc.invalidateQueries({ queryKey: nonCardPaymentKeys.status(p.orderId) });
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3 text-sm" data-testid="switch-method">
+      {done && (
+        <p role="status" className="rounded-lg bg-success-soft p-2 text-success-soft-foreground">
+          Done. You&apos;re now paying by {METHOD_NAME[done] ?? done}. The reference, amount and deadline stay the same.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-lg bg-danger-soft p-2 text-danger-soft-foreground">
+          {error}
+        </p>
+      )}
+      {confirming ? (
+        <div className="space-y-2">
+          <p className="text-body">
+            Pay by <span className="font-medium">{METHOD_NAME[confirming] ?? confirming}</span> instead of {METHOD_NAME[p.paymentMethod] ?? p.paymentMethod}? The amount, reference and deadline stay the same. New
+            payment details will show here.
+          </p>
+          <div className="flex gap-2">
+            <Button size="sm" disabled={busy} onClick={() => void go(confirming)}>
+              {busy ? "Changing…" : "Yes, change"}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        targets.length > 0 && (
+          <p className="flex flex-wrap items-center gap-x-2 text-body">
+            Want to pay another way?
+            {targets.map((t) => (
+              <button key={t} type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => (setConfirming(t), setDone(null), setError(null))}>
+                Pay by {METHOD_NAME[t] ?? t.replace(/_/g, " ").toLowerCase()} instead
+              </button>
+            ))}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
 
 /** "I've paid — send proof" (POST payment-evidence). Sending proof never confirms the payment by itself. */
 export function EvidenceForm({ p }: { p: BuyerPaymentStatusDto }) {

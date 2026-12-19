@@ -91,6 +91,46 @@ describe("buyer payment panel for a bank transfer order", () => {
   });
   const at = () => renderWithApp([{ path: "/x", element: <NonCardPaymentPanel orderId={ORDER} /> }], "/x");
 
+  it("FE18-08 switch: offers only the server's allowed methods, posts once with an idempotency key, then reloads", async () => {
+    let switched = false;
+    const { calls } = mockFetch([
+      { method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status(switched ? { paymentMethod: "CHEQUE", obligationStatus: "AWAITING_CHEQUE", allowedMethodChanges: ["BANK_TRANSFER"] } : { allowedMethodChanges: ["CHEQUE"] }) }) },
+      { method: "POST", path: `/api/v1/buyer/orders/${ORDER}/payment-method`, respond: () => ((switched = true), { body: { orderId: ORDER, paymentMethod: "CHEQUE", previousPaymentMethod: "BANK_TRANSFER", allowedMethodChanges: ["BANK_TRANSFER"] } }) },
+    ]);
+    at();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by cheque instead" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, change" }));
+    expect(await screen.findByText(/now paying by cheque/)).toBeInTheDocument();
+    const post = calls.filter((c) => c.method === "POST");
+    expect(post).toHaveLength(1);
+    expect(post[0].body).toMatchObject({ paymentMethod: "CHEQUE" });
+    expect(post[0].headers.get("X-Idempotency-Key")).toMatch(/^pay-method-/);
+    expect(await screen.findByRole("button", { name: "Pay by bank transfer instead" })).toBeInTheDocument();
+  });
+
+  it("FE18-08 switch: no switch offered when the server allows none; a 409 shows the reason and is not retried", async () => {
+    const { unmount } = (mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ allowedMethodChanges: [] }) }) }]), at());
+    await screen.findByText(/To pay/);
+    expect(screen.queryByTestId("switch-method")).not.toBeInTheDocument();
+    unmount();
+    const { calls } = mockFetch([
+      { method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ allowedMethodChanges: ["CHEQUE"] }) }) },
+      { method: "POST", path: `/api/v1/buyer/orders/${ORDER}/payment-method`, respond: () => ({ status: 409, body: { errorCode: "PAYMENT_METHOD_CHANGE_NOT_ALLOWED", code: "PAYMENT_METHOD_CHANGE_NOT_ALLOWED", title: "x" } }) },
+    ]);
+    at();
+    await userEvent.click(await screen.findByRole("button", { name: "Pay by cheque instead" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, change" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/can't be changed any more/);
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("FE18-08: server awaitingSellerConfirmation holds the payment details even without sub-order statuses", async () => {
+    mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ awaitingSellerConfirmation: true }) }) }]);
+    at();
+    expect(await screen.findByTestId("pay-after-seller")).toHaveTextContent(/Waiting for the seller/);
+    expect(screen.queryByText("BT-77-XYZ")).not.toBeInTheDocument();
+  });
+
   it("sending proof posts the transfer details with an idempotency key, and never says the payment is confirmed", async () => {
     let body: Record<string, unknown> | null = null;
     mockFetch([

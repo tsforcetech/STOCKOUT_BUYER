@@ -1,7 +1,7 @@
 import type { SellerSubOrderDeliverySelection } from "@/api/types/order-placement";
 import type { CancellationPreviewDto, SellerCancelSubOrderRequest, SellerCancelSubOrderResponse } from "@/api/types/cancellation";
 import { http } from "@/lib/api/client";
-import type { CheckoutValidationResult, MarketplaceOrderDto, SellerSubOrderDto } from "@/api/types/orders";
+import type { CheckoutValidationResult, MarketplaceOrderDto, SellerConfirmLine, SellerSubOrderDto } from "@/api/types/orders";
 
 const seg = encodeURIComponent;
 
@@ -43,8 +43,12 @@ export const ordersService = {
 
 /** Stage 8C.9 seller decisions (POST, rowVersion in the body). Both return the updated SellerSubOrderDto. */
 export const sellerOrderActions = {
-  confirm: (sellerId: string, subOrderId: string, expectedRowVersion: string) =>
-    http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/confirm`, { expectedRowVersion }, { query: { sellerId } }),
+  /** Full confirm, or FE18-08C partial confirm with `lines` (Rev02 unpaid orders only; else 409 PARTIAL_CONFIRMATION_NOT_ALLOWED). */
+  confirm: (sellerId: string, subOrderId: string, expectedRowVersion: string, lines?: SellerConfirmLine[]) =>
+    http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/confirm`, lines?.length ? { expectedRowVersion, lines } : { expectedRowVersion }, { query: { sellerId } }),
+  /** FE18-09 seller's own (private) invoice to StockOut: file uploaded first with the private files client. */
+  uploadSellerInvoice: (sellerId: string, subOrderId: string, body: { fileAssetId: string; invoiceNumber: string }) =>
+    http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/seller-invoice`, body, { query: { sellerId } }),
   reject: (sellerId: string, subOrderId: string, reason: string, expectedRowVersion: string) =>
     http.post<SellerSubOrderDto>(`/api/v1/seller/orders/${seg(subOrderId)}/reject`, { reason, expectedRowVersion }, { query: { sellerId } }),
   /** Delivery-cancellation handoff 30 Nov: what cancelling this seller part means (buyer refund, seller delivery liability). */

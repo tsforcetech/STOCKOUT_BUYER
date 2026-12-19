@@ -97,6 +97,38 @@ export interface BuyerPaymentStatusDto {
   reservationDeadlineUtc: Utc;
   /** Set only when finance confirmed the money cleared. The only signal for "payment confirmed". */
   clearedAtUtc: Utc | null;
+  /** FE18-08 (Rev02): true while any seller still has to decide; the server holds back instructions meanwhile. */
+  awaitingSellerConfirmation?: boolean;
+  /** When the buyer may start paying (after all sellers decided). */
+  payableFromUtc?: Utc | null;
+  /** Methods the buyer may switch this unpaid obligation to (e.g. ["CHEQUE"]). Empty = no switch allowed. */
+  allowedMethodChanges?: string[];
   instructions: PaymentInstructionsDto | null;
   evidenceHistory: PaymentEvidenceDto[];
+}
+
+/** C# SwitchPaymentMethodRequestDto (POST /buyer/orders/{orderId}/payment-method). */
+export interface SwitchPaymentMethodRequest {
+  paymentMethod: string;
+  idempotencyKey?: string;
+  expectedRowVersion?: string;
+}
+
+/** C# SwitchPaymentMethodResponseDto. Same obligation, reference, amount and deadline; new instructions. */
+export interface SwitchPaymentMethodResponse {
+  orderId: Guid;
+  orderNumber: string;
+  previousPaymentMethod: string;
+  paymentMethod: string;
+  obligationId: Guid | null;
+  obligationStatus: string;
+  paymentReference: string | null;
+  expectedAmount: number;
+  currency: string;
+  paymentDeadlineUtc: Utc | null;
+  reservationDeadlineUtc: Utc | null;
+  awaitingSellerConfirmation: boolean;
+  allowedMethodChanges: string[];
+  instructions: PaymentInstructionsDto | null;
+  isIdempotentReplay: boolean;
 }
