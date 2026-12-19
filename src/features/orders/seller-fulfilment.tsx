@@ -25,6 +25,13 @@ export const LIFECYCLE_MESSAGES: Record<string, string> = {
   LIFECYCLE_ERROR: "We couldn't update this order. Try again.",
   INVALID_FULFILLMENT_TRANSITION: "This order has already moved past that step. We've reloaded it.",
   FULFILLMENT_PREREQUISITES_INCOMPLETE: "This order can't move on yet: the buyer's payment hasn't cleared. Don't release the goods.",
+  // Non-card fulfilment guard (bidding-deal NonCardFulfillmentPrerequisiteGuard): needs cleared funds AND committed stock.
+  INVENTORY_COMMITMENT_INCOMPLETE:
+    "This order can't move on yet. The buyer's payment is received, but StockOut still has to confirm the stock for it. Our team has been told; you don't need to do anything. Please don't release the goods yet.",
+  PAYMENT_NOT_CAPTURED: "This order can't move on yet: the buyer's payment hasn't cleared. Don't release the goods.",
+  PAYMENT_OBLIGATION_NOT_CLEARED: "This order can't move on yet: the buyer's payment hasn't cleared. Don't release the goods.",
+  PAYMENT_OBLIGATION_MISSING: "This order can't move on yet. StockOut is checking its payment record; you don't need to do anything.",
+  PAYMENT_RECONCILIATION_INCOMPLETE: "This order can't move on yet. StockOut is checking the buyer's payment; you don't need to do anything.",
   VALIDATION_ERROR: "Check the details you entered and try again.",
   CHANGE_REASON_REQUIRED: "Say why the collection time is changing.",
   INVALID_COLLECTION_WINDOW: "The collection window must start before it ends.",
