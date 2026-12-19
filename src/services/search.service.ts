@@ -14,7 +14,23 @@ import type {
  * /search/listings and /search/suggest are anonymous; /search/saved validates the bearer JWT itself.
  * Contract: docs/contracts/buyer-search.md
  */
+/** FE16 GET /api/v1/search/category-stats (C# CategoryStatsResponse). One request for the whole tree. */
+export interface CategoryStatsResponse {
+  asOfUtc: string;
+  categories: Array<{ categoryId: string; parentCategoryId: string | null; listingCount: number; units: Array<{ unitId: string; symbol: string; name: string; sellableQuantity: number }> }>;
+}
+/** FE16 GET /api/v1/search/recommendations (diversified server-side, max two per top category / seller). */
+export interface SearchRecommendationsResponse {
+  items: SearchListingsResponse["items"];
+  limit: number;
+  totalCount: number;
+}
+
 export const searchService = {
+  categoryStats: (query: { stateOrEmirate?: string; inStockOnly?: boolean } = {}, signal?: AbortSignal) =>
+    http.get<CategoryStatsResponse>("/api/v1/search/category-stats", { query, signal, auth: false }),
+  recommendations: (query: { limit?: number; excludeListingId?: string } = {}, signal?: AbortSignal) =>
+    http.get<SearchRecommendationsResponse>("/api/v1/search/recommendations", { query, signal, auth: false }),
   listings: (query: SearchListingsQuery, signal?: AbortSignal) => {
     const { attributes, ...rest } = query;
     const flat: Record<string, string | number | boolean | string[] | undefined> = { ...rest };

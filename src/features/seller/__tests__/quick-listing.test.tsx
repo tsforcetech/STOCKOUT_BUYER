@@ -178,10 +178,19 @@ describe("managing listings without pop-ups", () => {
     expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ expectedRowVersion: "inv-rv", onHandQuantity: 75, reasonCode: "STOCK_COUNT" });
   });
 
-  it("reprices selected drafts by a percentage and skips listings that can't be repriced", async () => {
+  it("FE18-01: reprices selected drafts in one server request (preview, confirm, run) and reports skipped rows", async () => {
+    const bulk = `${base}/bulk-actions`;
     const { calls } = mockFetch([
       ...listingsRoutes([row(1, "DRAFT", "DRAFT"), row(2, "DRAFT", "DRAFT"), row(3, "PUBLISHED", null)], { "L-1": 100, "L-2": 49.99 }),
-      { method: "PUT", path: /\/listings\/L-\d$/, respond: () => ({ body: { rowVersion: "rv-new" } }) },
+      {
+        method: "POST",
+        path: bulk,
+        respond: ({ body }) => {
+          const b = body as { dryRun: boolean; items: Array<{ listingId: string }> };
+          const items = b.items.map((i) => ({ listingId: i.listingId, versionId: null, outcome: "done", code: null, message: null, rowVersion: "rv", fieldErrors: null }));
+          return { body: { jobId: "j", action: "REPRICE", dryRun: b.dryRun, previewToken: b.dryRun ? "11111111-1111-4111-8111-111111111111" : null, totalRequested: items.length, succeededCount: b.dryRun ? 0 : items.length, skippedCount: 0, failedCount: 0, items } };
+        },
+      },
     ]);
     const user = userEvent.setup();
     renderWithApp(routes, "/seller/listings");
@@ -193,9 +202,14 @@ describe("managing listings without pop-ups", () => {
     await user.click(within(bar).getByRole("button", { name: /Change price \(2\)/ }));
     await user.type(within(bar).getByLabelText("Price change in percent"), "-10");
     await user.click(within(bar).getByRole("button", { name: "Apply" }));
+    await user.click(await screen.findByRole("button", { name: "Reprice" }));
     expect(await screen.findByText(/Repriced: 2 · skipped \(not possible for their status\): 1/)).toBeInTheDocument();
-    const puts = calls.filter((c) => c.method === "PUT");
-    expect(puts.map((c) => (c.body as { basePrice: number }).basePrice)).toEqual([90, 44.99]);
-    expect(puts[0]!.body).toMatchObject({ title: "Listing 1", categoryId: CAT_GATE, quantityUnitId: UNIT, expectedRowVersion: "rv-L-1" });
+    const posts = calls.filter((c) => c.method === "POST" && c.url.pathname.endsWith("/bulk-actions"));
+    expect(posts).toHaveLength(2);
+    expect(posts[0]!.body).toMatchObject({ action: "REPRICE", pricePercent: -10, dryRun: true, items: [{ listingId: "L-1" }, { listingId: "L-2" }] });
+    expect(posts[1]!.body).toMatchObject({ action: "REPRICE", dryRun: false, previewToken: "11111111-1111-4111-8111-111111111111" });
+    expect(posts[1]!.headers.get("X-Idempotency-Key")).toMatch(/^listing-bulk-/);
+    expect(posts[0]!.headers.get("X-Idempotency-Key")).toBeNull();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 });

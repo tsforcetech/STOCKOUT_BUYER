@@ -10,7 +10,7 @@ import { ListingImage, assetUrl } from "@/components/common/listing-image";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useFavorites } from "@/lib/favorites/favorites-context";
 import { commerceKeys } from "@/lib/cart/server-cart";
-import { commerceErrorMessage } from "@/lib/cart/commerce-errors";
+import { commerceCodeMessage, commerceErrorMessage } from "@/lib/cart/commerce-errors";
 import { useCart } from "@/lib/cart/cart-context";
 import { buyerCommerceService as svc } from "@/services/buyer-commerce.service";
 import { useAuthDialog } from "@/features/auth/auth-dialog";
@@ -18,6 +18,8 @@ import { formatMoney, formatNumber } from "@/lib/utils/format";
 import { Pager } from "@/features/search/components/pager";
 import { SnapshotCard } from "./snapshot-card";
 import { listingPath } from "@/lib/seo/site";
+import { newId } from "@/lib/utils/id";
+import type { BatchAddCartItemOutcome } from "@/api/types/buyer-commerce";
 
 const PAGE_SIZE = 20;
 
@@ -38,6 +40,28 @@ function ServerWishlist() {
       done();
       void qc.invalidateQueries({ queryKey: commerceKeys.cart });
       cart.setOpen(true);
+    },
+    onError: (e) => toast.error(commerceErrorMessage(e)),
+  });
+
+  // FE18-03: add every buyable item on this page in one request. One key per selection, reused only on an identical retry.
+  const [failed, setFailed] = React.useState<Record<string, BatchAddCartItemOutcome>>({});
+  const batchKey = React.useRef<{ sig: string; key: string } | null>(null);
+  const addAll = useMutation({
+    mutationFn: (items: Array<{ listingId: string; sellerId: string; quantity: number }>) => {
+      const sig = items.map((i) => i.listingId).join(",");
+      if (batchKey.current?.sig !== sig) batchKey.current = { sig, key: `cart-batch-${newId()}` };
+      return svc.addItemsBatch(items, batchKey.current.key);
+    },
+    onSuccess: (r) => {
+      batchKey.current = null;
+      setFailed(Object.fromEntries(r.results.filter((x) => !x.success).map((x) => [x.listingId.toLowerCase(), x])));
+      if (r.cart) qc.setQueryData(commerceKeys.cart, r.cart);
+      void qc.invalidateQueries({ queryKey: commerceKeys.cart });
+      if (r.failedCount === 0) toast.success(`${r.succeededCount} item${r.succeededCount === 1 ? "" : "s"} added to your cart`);
+      else if (r.succeededCount > 0) toast.warning(`${r.succeededCount} added, ${r.failedCount} couldn't be added. See the notes below.`);
+      else toast.error("None of these items could be added. See the notes below.");
+      if (r.succeededCount > 0) cart.setOpen(true);
     },
     onError: (e) => toast.error(commerceErrorMessage(e)),
   });
@@ -64,10 +88,18 @@ function ServerWishlist() {
         </Button>
       </div>
     );
-  const busy = remove.isPending || toCart.isPending;
+  const busy = remove.isPending || toCart.isPending || addAll.isPending;
+  const buyable = w.items.filter((i) => i.isPurchasable);
   return (
     <>
-      <p className="mt-1 text-sm text-muted-foreground">{formatNumber(w.totalItems)} saved to your account</p>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{formatNumber(w.totalItems)} saved to your account</p>
+        {buyable.length > 1 && (
+          <Button size="sm" variant="secondary" loading={addAll.isPending} disabled={busy} onClick={() => addAll.mutate(buyable.map((i) => ({ listingId: i.listingId, sellerId: i.sellerId, quantity: 1 })))}>
+            <ShoppingCartSimpleIcon /> Add all {buyable.length} to cart
+          </Button>
+        )}
+      </div>
       <ul className="mt-6 divide-y divide-border overflow-hidden rounded-2xl border border-border">
         {w.items.map((i) => (
           <li key={i.listingId} className="flex gap-3 p-4">
@@ -82,6 +114,11 @@ function ServerWishlist() {
                 {formatMoney(i.currentPrice, i.currency)} · {formatNumber(i.stockAvailable)} available
               </p>
               {!i.isPurchasable && <p className="mt-0.5 text-xs text-danger-soft-foreground">Not available to buy right now</p>}
+              {failed[i.listingId.toLowerCase()] && (
+                <p className="mt-0.5 text-xs text-danger-soft-foreground" data-testid="batch-failed">
+                  Not added: {commerceCodeMessage(failed[i.listingId.toLowerCase()].code, failed[i.listingId.toLowerCase()].message)}
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap gap-x-4">
                 <button
                   type="button"

@@ -173,7 +173,7 @@ describe("E2 bulk import", () => {
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Create drafts" }));
 
     await waitFor(() => expect(confirmed).not.toBeNull());
-    expect(confirmed!.body).toEqual({ allowPartialSuccess: true, expectedJobStatus: "VALIDATED_WITH_ERRORS" });
+    expect(confirmed!.body).toEqual({ allowPartialSuccess: true, expectedJobStatus: "VALIDATED_WITH_ERRORS", submitForReview: false });
     expect(confirmed!.key).toMatch(new RegExp(`^bulk-${JOB}-`));
     expect(await screen.findByText("Import finished with some failed rows")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Copper cable 1" })).toHaveAttribute("href", "/seller/listings/l-1");

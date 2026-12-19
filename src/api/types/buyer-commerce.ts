@@ -180,3 +180,22 @@ export interface WishlistCheckResponse {
 
 /** Backend limit on active cart lines (saved-for-later and wishlist are separate). */
 export const CART_LINE_LIMIT = 50;
+
+/** C# BatchAddCartItemOutcomeDto (POST /buyer/cart/items/batch, FE18-03). */
+export interface BatchAddCartItemOutcome {
+  listingId: Guid;
+  requestedQuantity: number;
+  success: boolean;
+  code: string;
+  message: string;
+  availableQuantity: number | null;
+  unitPrice: number | null;
+}
+/** C# BatchAddCartItemsResponse: per-item results plus the server's cart after the batch. */
+export interface BatchAddCartItemsResponse {
+  totalRequested: number;
+  succeededCount: number;
+  failedCount: number;
+  results: BatchAddCartItemOutcome[];
+  cart: BuyerCartResponse | null;
+}

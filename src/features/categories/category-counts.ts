@@ -19,13 +19,25 @@ export function useCategoryCounts(): Map<string, number> {
     queryFn: ({ signal }) => catalogService.categoryTree(signal),
     staleTime: 10 * 60_000,
   });
+  // FE16: the backend's category-stats endpoint is the source when it answers; the facet below is the fallback.
+  const stats = useQuery({
+    queryKey: ["search", "category-stats"],
+    queryFn: ({ signal }) => searchService.categoryStats({}, signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
   const facets = useQuery({
     queryKey: ["search", "category-facets"],
     queryFn: ({ signal }) => searchService.listings({ page: 1, pageSize: 1 }, signal).then((r) => r.facets.categories),
     staleTime: 5 * 60_000,
     retry: false,
+    enabled: stats.isError,
   });
   const counts = new Map<string, number>();
+  if (stats.data?.categories) {
+    for (const c of stats.data.categories) counts.set(c.categoryId, Number(c.listingCount));
+    return counts;
+  }
   const buckets = facets.data;
   if (!buckets) return counts;
   for (const b of buckets) counts.set(b.categoryId, b.count);

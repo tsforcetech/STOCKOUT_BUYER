@@ -1,5 +1,6 @@
 import { http } from "@/lib/api/client";
 import type {
+  BatchAddCartItemsResponse,
   AddCartItemRequest,
   AddWishlistItemRequest,
   BuyerCartResponse,
@@ -28,6 +29,9 @@ const ifMatch = (rowVersion?: string | null): Record<string, string> | undefined
 /** Stage 8A.2 buyer cart, save-for-later and wishlist (bidding-deal via the API gateway). All authenticated. */
 export const buyerCommerceService = {
   cart: (signal?: AbortSignal) => http.get<BuyerCartResponse>(cart, { signal }),
+  /** FE18-03 several listings in one request (integer quantities, max 1000). One idempotency key per selection. */
+  addItemsBatch: (items: AddCartItemRequest[], idempotencyKey: string) =>
+    http.post<BatchAddCartItemsResponse>(`${cart}/items/batch`, { items }, { idempotencyKey }),
   addItem: (body: AddCartItemRequest, rowVersion?: string | null) => http.post<BuyerCartResponse>(`${cart}/items`, body, { headers: ifMatch(rowVersion) }),
   updateQuantity: (listingId: string, quantity: number, rowVersion?: string | null) =>
     http.put<BuyerCartResponse>(`${cart}/items/${seg(listingId)}`, { quantity }, { headers: ifMatch(rowVersion) }),

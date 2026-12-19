@@ -1,4 +1,4 @@
-import { getErrorMessage, isApiError } from "@/lib/api/errors";
+import { customerMessage, getErrorMessage, isApiError } from "@/lib/api/errors";
 
 /** Stage 8A.2 error codes (ProblemDetails `code`) → shopper wording. Backend `detail` is used when we have nothing better. */
 const MESSAGES: Record<string, string> = {
@@ -27,6 +27,12 @@ export function commerceErrorMessage(e: unknown): string {
   if (code && PREFER_DETAIL.has(code) && isApiError(e) && e.message) return e.message;
   if (code && MESSAGES[code]) return MESSAGES[code];
   return getErrorMessage(e);
+}
+
+/** Message for a per-item code (batch add results): our wording when known, else the server's plain text. */
+export function commerceCodeMessage(code: string | null | undefined, serverMessage?: string | null): string {
+  if (code && MESSAGES[code]) return MESSAGES[code];
+  return customerMessage(serverMessage ?? undefined, "") || "This item couldn't be added.";
 }
 
 /**

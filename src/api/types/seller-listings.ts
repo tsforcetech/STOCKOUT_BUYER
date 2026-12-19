@@ -1122,3 +1122,35 @@ export function getSellerListingActions(detail: Pick<ListingDetailResponse, 'sta
     canArchive: !effectivelyPublished,
   };
 }
+
+/** FE18-01 POST /marketplace/sellers/{sellerId}/listings/bulk-actions (C# SellerBulkListingActionRequest). */
+export type SellerBulkAction = "SUBMIT" | "PAUSE" | "RESUME" | "ARCHIVE" | "REPRICE";
+export interface SellerBulkListingActionRequest {
+  action: SellerBulkAction;
+  reason?: string | null;
+  pricePercent?: number | null;
+  dryRun: boolean;
+  previewToken?: Guid | null;
+  items: Array<{ listingId: Guid; versionId?: Guid | null; rowVersion?: string | null; pricePercent?: number | null }>;
+}
+export interface BulkListingItemOutcome {
+  listingId: Guid;
+  versionId: Guid | null;
+  /** done | skipped | failed */
+  outcome: string;
+  code: string | null;
+  message: string | null;
+  rowVersion: string | null;
+  fieldErrors: Record<string, string> | null;
+}
+export interface SellerBulkListingActionResponse {
+  jobId: Guid;
+  action: string;
+  dryRun: boolean;
+  previewToken: Guid | null;
+  totalRequested: number;
+  succeededCount: number;
+  skippedCount: number;
+  failedCount: number;
+  items: BulkListingItemOutcome[];
+}

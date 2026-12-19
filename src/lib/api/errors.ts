@@ -178,6 +178,10 @@ const EMAIL_DELIVERY = /\b(email|template|smtp|delivery|mail)\b/i;
 export const EMAIL_SEND_FAILED =
   "We couldn't send the email right now. Please wait a minute and tap Resend code. If it still doesn't arrive, contact info@stockoutme.com.";
 
+/** FE18-00: HTTP 503 EMAIL_DELIVERY_UNAVAILABLE. The account may already exist, so never suggest signing up again. */
+export const EMAIL_UNAVAILABLE =
+  "We couldn't send the email right now. If you just signed up, your account is saved: wait a minute, then sign in or tap Resend code. If it still doesn't arrive, contact info@stockoutme.com.";
+
 /** Replaces internal server text with a plain message, so customers never see technical errors. */
 export function customerMessage(message: string | undefined, fallback: string): string | undefined {
   if (!message) return message;
@@ -196,7 +200,7 @@ export function apiErrorFromResponse(
   // Never surface raw server stack traces / internal messages for 5xx.
   // An email that could not be sent (any status) gets the plain "couldn't send the email" message.
   const cleaned = customerMessage(parsed.message, DEFAULT_MESSAGES[kind]);
-  const message = cleaned === EMAIL_SEND_FAILED ? cleaned : status >= 500 ? DEFAULT_MESSAGES[kind] : (cleaned ?? DEFAULT_MESSAGES[kind]);
+  const message = parsed.code === "EMAIL_DELIVERY_UNAVAILABLE" ? EMAIL_UNAVAILABLE : cleaned === EMAIL_SEND_FAILED ? cleaned : status >= 500 ? DEFAULT_MESSAGES[kind] : (cleaned ?? DEFAULT_MESSAGES[kind]);
   return new ApiError({
     kind,
     status,

@@ -16,6 +16,7 @@ export function ListingRail({
   action,
   select,
   pageSize,
+  fetcher,
 }: {
   title: string;
   subtitle?: string;
@@ -26,11 +27,13 @@ export function ListingRail({
   select?: (items: ListingSearchCard[]) => ListingSearchCard[];
   /** Results to fetch (default 24 with `select`, else 12). */
   pageSize?: number;
+  /** Replaces the search request (e.g. the recommendations endpoint). */
+  fetcher?: (signal: AbortSignal) => Promise<ListingSearchCard[]>;
 }) {
   const scroller = React.useRef<HTMLDivElement>(null);
   const q = useQuery({
-    queryKey: ["search", "rail", query, pageSize],
-    queryFn: async ({ signal }) => (await searchService.listings({ pageSize: pageSize ?? (select ? 24 : 12), ...query }, signal)).items,
+    queryKey: ["search", "rail", query, pageSize, !!fetcher],
+    queryFn: async ({ signal }) => (fetcher ? fetcher(signal) : (await searchService.listings({ pageSize: pageSize ?? (select ? 24 : 12), ...query }, signal)).items),
   });
   const fetched = q.data;
   const items = React.useMemo(() => (select ? select(fetched ?? []) : (fetched ?? [])), [fetched, select]);

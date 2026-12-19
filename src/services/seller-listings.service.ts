@@ -44,6 +44,8 @@ import type {
   UpdateListingDraftRequest,
   UpdateListingDraftResponse,
   ValidateListingResponse,
+  SellerBulkListingActionRequest,
+  SellerBulkListingActionResponse,
 } from "@/api/types/seller-listings";
 
 /**
@@ -77,6 +79,9 @@ export const sellerListingsService = {
   moderationStatus: (sellerId: string, listingId: string, signal?: AbortSignal) =>
     http.get<ListingModerationStatusResponse>(`${one(sellerId, listingId)}/moderation-status`, { signal }),
   validate: (sellerId: string, listingId: string) => http.post<ValidateListingResponse>(`${one(sellerId, listingId)}/validate`),
+  /** FE18-01 one request for many listings (max 1000). dryRun previews; the real run needs an idempotency key. */
+  bulkAction: (sellerId: string, body: SellerBulkListingActionRequest, idempotencyKey?: string) =>
+    http.post<SellerBulkListingActionResponse>(`${base(sellerId)}/bulk-actions`, body, idempotencyKey ? { idempotencyKey } : undefined),
   pause: (sellerId: string, listingId: string, expectedRowVersion: string, remarks: string | null) =>
     http.post<SuspendListingResponse>(`${one(sellerId, listingId)}/pause`, { remarks, expectedRowVersion }),
   resume: (sellerId: string, listingId: string, expectedRowVersion: string) =>

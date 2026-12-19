@@ -20,6 +20,7 @@ import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { categoryPath } from "@/lib/seo/site";
 import { ListingCount } from "@/features/categories/listing-count";
 import { diversify } from "@/features/listings/lib/diversify";
+import { searchService } from "@/services/search.service";
 import type { ListingSearchCard } from "@/api/types/search";
 import { useCategoryCounts } from "@/features/categories/category-counts";
 import { useSeo } from "@/lib/seo/use-seo";
@@ -109,6 +110,15 @@ const PROMISES = [
  * recommendations endpoint is requested from the backend (handoff 16 Dec, item 6).
  */
 const recommendedMix = (items: ListingSearchCard[]) => diversify(items, 20);
+/** FE16: the backend recommendations (already diversified); if that endpoint fails, the newest-100 mix above. */
+const recommended = async (signal: AbortSignal): Promise<ListingSearchCard[]> => {
+  try {
+    return (await searchService.recommendations({ limit: 20 }, signal)).items;
+  } catch (e) {
+    if (signal.aborted) throw e;
+    return recommendedMix((await searchService.listings({ sort: "date_desc", pageSize: 100 }, signal)).items);
+  }
+};
 
 export default function HomePage() {
   useSeo({
@@ -239,7 +249,7 @@ export default function HomePage() {
         </ul>
       </section>
 
-      <ListingRail title="Recommended for you" query={{ sort: "date_desc" }} pageSize={100} select={recommendedMix} viewAllHref="/search" />
+      <ListingRail title="Recommended for you" query={{ sort: "date_desc" }} fetcher={recommended} viewAllHref="/search" />
 
       {IMPACT_BANNERS && (
         <div className={SECTION}>

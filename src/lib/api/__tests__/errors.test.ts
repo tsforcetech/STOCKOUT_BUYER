@@ -79,3 +79,12 @@ describe("customers never see technical server text", () => {
     expect(apiErrorFromResponse(409, { detail: "An account with this email already exists." }, {}).message).toBe("An account with this email already exists.");
   });
 });
+
+describe("FE18-00 EMAIL_DELIVERY_UNAVAILABLE", () => {
+  it("503 with the code gets the safe resend / sign-in message, never server text", async () => {
+    const { apiErrorFromResponse, EMAIL_UNAVAILABLE } = await import("../errors");
+    const e = apiErrorFromResponse(503, { title: "EMAIL_DELIVERY_UNAVAILABLE", errorCode: "EMAIL_DELIVERY_UNAVAILABLE", detail: "SMTP relay refused (Emcore.Notification...)" }, {});
+    expect(e.code).toBe("EMAIL_DELIVERY_UNAVAILABLE");
+    expect(e.message).toBe(EMAIL_UNAVAILABLE);
+  });
+});

@@ -134,6 +134,8 @@ export interface BulkImportPreviewResponse {
 export interface ConfirmBulkImportRequest {
   allowPartialSuccess: boolean;
   expectedJobStatus?: string | null;
+  /** FE18-02: also send the created drafts for review in the same request. Never publishes. */
+  submitForReview?: boolean;
 }
 
 export interface BulkImportConfirmationResponse {
@@ -143,6 +145,10 @@ export interface BulkImportConfirmationResponse {
   createdDraftsCount: number;
   failedRowsCount: number;
   createdListingIds: Guid[];
+  /** FE18-02: drafts are counted separately from those sent for review. */
+  submittedForReviewCount?: number;
+  submissionFailedCount?: number;
+  submissionErrors?: Array<{ rowNumber?: number | null; message?: string | null; errorMessage?: string | null; code?: string | null; errorCode?: string | null }>;
   errorSummary: string | null;
   completedAtUtc: IsoDateTime | null;
 }

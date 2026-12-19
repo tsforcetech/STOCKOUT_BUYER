@@ -184,6 +184,8 @@ function Summary({ r }: { r: BulkImportResultResponse }) {
 function Actions({ sellerId, r, onChanged }: { sellerId: string; r: BulkImportResultResponse; onChanged: () => void }) {
   const qc = useQueryClient();
   const [skipErrors, setSkipErrors] = React.useState(false);
+  const [sendForReview, setSendForReview] = React.useState(false);
+  const [submitted, setSubmitted] = React.useState<{ sent: number; failed: number; notes: string[] } | null>(null);
   const [confirming, setConfirming] = React.useState(false);
   const [busy, setBusy] = React.useState<null | "confirm" | "validate" | "errors">(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -198,9 +200,16 @@ function Actions({ sellerId, r, onChanged }: { sellerId: string; r: BulkImportRe
     setError(null);
     setUncertain(false);
     try {
-      const res = await bulkImportService.confirm(sellerId, r.jobId, { allowPartialSuccess: needsSkip ? skipErrors : true, expectedJobStatus: r.status }, confirmKey(r.jobId));
+      const res = await bulkImportService.confirm(sellerId, r.jobId, { allowPartialSuccess: needsSkip ? skipErrors : true, expectedJobStatus: r.status, submitForReview: sendForReview }, confirmKey(r.jobId));
       setConfirming(false);
-      if (res.status === "COMPLETED" || res.status === "PARTIALLY_COMPLETED") toast.success(`${formatNumber(res.createdDraftsCount)} listing drafts created.`);
+      if (sendForReview)
+        setSubmitted({
+          sent: res.submittedForReviewCount ?? 0,
+          failed: res.submissionFailedCount ?? 0,
+          notes: (res.submissionErrors ?? []).slice(0, 5).map((x) => `${x.rowNumber ? `Row ${x.rowNumber}: ` : ""}${x.message ?? x.errorMessage ?? x.code ?? x.errorCode ?? "not sent"}`),
+        });
+      if (res.status === "COMPLETED" || res.status === "PARTIALLY_COMPLETED")
+        toast.success(`${formatNumber(res.createdDraftsCount)} listing drafts created${sendForReview ? `, ${formatNumber(res.submittedForReviewCount ?? 0)} sent for review` : ""}.`);
       void qc.invalidateQueries({ queryKey: ["seller", sellerId, "listings"] });
     } catch (e) {
       setConfirming(false);
@@ -275,6 +284,10 @@ function Actions({ sellerId, r, onChanged }: { sellerId: string; r: BulkImportRe
               </span>
             </label>
           )}
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <Checkbox checked={sendForReview} onCheckedChange={(v) => setSendForReview(v === true)} aria-label="Send the drafts for review right away" className="mt-0.5" />
+            <span>Send the drafts for review right away (StockOut checks them before they go live). Leave unticked to review them yourself first.</span>
+          </label>
           <Button onClick={() => setConfirming(true)} disabled={(needsSkip && !skipErrors) || busy !== null}>
             <CheckCircleIcon /> Import {formatNumber(importable)} {importable === 1 ? "row" : "rows"}
           </Button>
@@ -285,10 +298,22 @@ function Actions({ sellerId, r, onChanged }: { sellerId: string; r: BulkImportRe
       {done && (
         <Notice tone={r.status === "COMPLETED" ? "info" : "warning"} title={r.status === "COMPLETED" ? "Import finished" : "Import finished with some failed rows"}>
           {formatNumber(r.createdDraftsCount)} listing drafts were created.{" "}
+          {submitted && (
+            <>
+              {formatNumber(submitted.sent)} sent for review{submitted.failed ? `, ${formatNumber(submitted.failed)} not sent (still drafts)` : ""}.{" "}
+            </>
+          )}
           <Link to="/seller/listings" className="underline underline-offset-4">
             Open Listings
           </Link>{" "}
           to review and submit them. Rows that created a draft link to it below.
+          {submitted && submitted.notes.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-xs" data-testid="submission-errors">
+              {submitted.notes.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
+          )}
         </Notice>
       )}
       {["FAILED", "CANCELLED", "EXPIRED"].includes(r.status) && (

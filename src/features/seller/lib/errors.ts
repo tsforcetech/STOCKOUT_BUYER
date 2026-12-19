@@ -99,6 +99,7 @@ const ACCOUNT_MESSAGES: Record<string, string> = {
   MARKETPLACE_SELLER_VERSION_CONFLICT: "Your business details changed since you opened them. We reloaded them — review and try again.",
   MARKETPLACE_SELLER_TRANSITION_INVALID: "That isn't possible in the account's current state (for example it's already submitted or verified).",
   INVALID_ROW_VERSION: "Your business details changed since you opened them. Reload and try again.",
+  MARKETPLACE_SELLER_CONFLICT: "This company is already being set up as a seller (perhaps in another tab). Reload the page; if it still fails, contact info@stockoutme.com.",
   DUPLICATE_TRADE_LICENSE: "A company with this trade licence number and issuing authority is already registered on StockOut. If it's your company, ask its account owner to add you.",
   SELLER_IBAN_INVALID: "Enter a valid UAE IBAN: AE followed by 21 characters (23 in total).",
   SELLER_TRN_INVALID: "Enter the 15-digit Tax Registration Number (TRN).",

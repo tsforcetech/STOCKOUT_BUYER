@@ -145,6 +145,11 @@ export default function NotificationsPage() {
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className={cn("text-sm text-foreground", !n.isRead && "font-bold")}>{n.title}</span>
+                        {(n.itemCount ?? 0) > 1 && (
+                          <Badge tone="neutral" data-testid="group-count">
+                            {n.itemCount} updates
+                          </Badge>
+                        )}
                         {n.scope === "ORGANIZATION" && (
                           <Badge tone="neutral">
                             <BuildingsIcon className="size-3.5" aria-hidden /> Company
@@ -153,7 +158,7 @@ export default function NotificationsPage() {
                       </span>
                       {n.message && <span className="mt-0.5 block text-sm text-muted-foreground">{n.message}</span>}
                       <span className="mt-1 block text-xs text-muted-foreground">
-                        {formatDateTime(n.createdAtUtc)}
+                        {formatDateTime(n.groupKey && n.updatedAtUtc ? n.updatedAtUtc : n.createdAtUtc)}
                         {href && " · Open"}
                       </span>
                     </span>

@@ -223,6 +223,39 @@ describe("Stage 8A.2 wishlist", () => {
   });
 });
 
+describe("FE18-03 add several saved items in one request", () => {
+  it("posts the page's buyable items once with an idempotency key and marks the ones the server refused", async () => {
+    signIn();
+    const item = (id: string, title: string, over: object = {}) => ({ wishlistItemId: `w-${id}`, listingId: id, sellerId: S1, title, thumbnailUrl: null, currentPrice: 10, currency: "AED", stockAvailable: 5, isPurchasable: true, addedAt: "2026-11-03T08:00:00Z", ...over });
+    const list = [item(L1, "Steel pipe"), item(L2, "Copper cable"), item("44444444-4444-4444-8444-444444444444", "Old valve", { isPurchasable: false })];
+    const { calls } = mockFetch([
+      ...sessionRoutes([]),
+      cartRoute(() => ({ body: cart() })),
+      { method: "GET", path: "/api/v1/buyer/wishlist", respond: () => ({ body: { wishlistId: "w", buyerId: "u-1", totalItems: list.length, pageNumber: 1, pageSize: 20, items: list } }) },
+      {
+        method: "POST",
+        path: "/api/v1/buyer/cart/items/batch",
+        respond: () => ({
+          body: {
+            totalRequested: 2, succeededCount: 1, failedCount: 1, cart: cart(),
+            results: [
+              { listingId: L1, requestedQuantity: 1, success: true, code: "", message: "", availableQuantity: 5, unitPrice: 10 },
+              { listingId: L2, requestedQuantity: 1, success: false, code: "SOMETHING_NEW", message: "Only 0 left from this seller.", availableQuantity: 0, unitPrice: 10 },
+            ],
+          },
+        }),
+      },
+    ]);
+    page(<SavedPage />, "/saved");
+    await userEvent.click(await screen.findByRole("button", { name: /Add all 2 to cart/ }));
+    expect(await screen.findByTestId("batch-failed")).toHaveTextContent("Only 0 left from this seller.");
+    const posts = calls.filter((c) => c.url.pathname.endsWith("/items/batch"));
+    expect(posts).toHaveLength(1);
+    expect(posts[0].body).toEqual({ items: [{ listingId: L1, sellerId: S1, quantity: 1 }, { listingId: L2, sellerId: S1, quantity: 1 }] });
+    expect(posts[0].headers.get("X-Idempotency-Key")).toMatch(/^cart-batch-/);
+  });
+});
+
 describe("Stage 8A.2 mini cart (signed in)", () => {
   it("keeps the quantity stepper and changes the server quantity", async () => {
     const { CartDrawer } = await import("../cart-drawer");

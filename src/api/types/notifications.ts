@@ -16,6 +16,12 @@ export interface UserNotificationDto {
   relatedEntityId: string | null;
   /** Relative in-app path or null. Re-validated on the client before use. */
   navigationTarget: string | null;
+  /** FE18-04 (NI022): PO / invoice / receipt / settlement document this points at. */
+  documentType?: string | null;
+  /** FE18-04: one grouped entry (e.g. listing outcome digest) with its item count and last update. */
+  groupKey?: string | null;
+  itemCount?: number | null;
+  updatedAtUtc?: string | null;
   scope: NotificationScope | string;
   channel: string;
   deliveryStatus: string;
