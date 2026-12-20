@@ -315,10 +315,13 @@ export function BuyerOrderDetail({ order, actions }: { order: MarketplaceOrderDt
 /** Backend reason codes ("ORDER_PLACED_ATOMIC: …") are internal: buyers see plain lines; free-text notes (e.g. a reason) stay. */
 const isCodeNote = (n: string | null | undefined) => !!n && /^[A-Z][A-Z0-9_]{3,}(:|$)/.test(n.trim());
 
+/** System bookkeeping rows ("No claim → Draft · Hydrated order state") mean nothing to buyers or sellers. */
+const isInternalRow = (h: OrderStatusHistoryDto) => /^hydrated\b/i.test((h.reasonOrNote ?? "").trim()) || h.toStatus.toUpperCase() === "DRAFT";
+
 function History({ history, title = "History", who }: { history: OrderStatusHistoryDto[] | null | undefined; title?: string; who: "buyer" | "seller" }) {
   const sorted = [...(history ?? [])].sort((a, b) => a.changedAtUtc.localeCompare(b.changedAtUtc));
   // The parent order and each sub-order (and status + fulfilment) record the same step: show it once.
-  const rows = sorted.filter((h, i) => !sorted.slice(0, i).some((p) => p.toStatus.toUpperCase().replace(/_/g, "") === h.toStatus.toUpperCase().replace(/_/g, "") && Math.abs(Date.parse(p.changedAtUtc) - Date.parse(h.changedAtUtc)) < 120_000));
+  const rows = sorted.filter((h, i) => !isInternalRow(h) && !sorted.slice(0, i).some((p) => p.toStatus.toUpperCase().replace(/_/g, "") === h.toStatus.toUpperCase().replace(/_/g, "") && Math.abs(Date.parse(p.changedAtUtc) - Date.parse(h.changedAtUtc)) < 120_000));
   return (
     <section className="rounded-2xl border border-border bg-surface p-4" aria-label={title}>
       <h2 className="font-heading text-lg font-bold text-foreground">{title}</h2>

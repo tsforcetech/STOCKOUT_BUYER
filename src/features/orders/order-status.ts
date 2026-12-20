@@ -127,6 +127,9 @@ export function buyerStep(s: { status: string; fulfillmentStatus?: string | null
   if (f === "INTRANSIT") return { key: "transit", label: "On the way", tone: "info", next: "StockOut freight is bringing your order to your site." };
   // Neutral wording here: the recorded fulfilment method isn't reliable yet (BE-30: collection orders saved as delivery).
   if (f === "PREPARING" || st === "INFULFILLMENT") return { key: "preparing", label: "Seller is preparing", tone: "info", next: "We'll let you know when your order is ready." };
+  // Rev.01 bank transfer / cheque: the seller confirms first, then the buyer pays. Nothing is prepared before payment.
+  if (st === "CONFIRMED" && rev01 && !paid)
+    return { key: "confirmed", label: "Confirmed by seller", tone: "info", next: "Please pay now using the payment details on this order. The seller starts preparing once StockOut confirms your payment." };
   if (st === "CONFIRMED") return { key: "confirmed", label: "Confirmed by seller", tone: "info", next: "The seller is preparing your order. We'll let you know when it's ready." };
   const e = subOrderStatus(s.status);
   return { key: st.toLowerCase(), ...e, next: "" };

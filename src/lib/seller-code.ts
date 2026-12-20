@@ -15,3 +15,9 @@ export function sellerLabel(sellerId: string | null | undefined): string {
 export function safeSellerLabel(stored: string | null | undefined): string {
   return stored && /^Seller SO-[0-9A-F·]{6}$/.test(stored) ? stored : "Verified seller";
 }
+
+/** The cart/checkout seller name. The server sends the placeholder "Marketplace Seller" when it has none: treat that as missing. */
+export function cartSellerName(name: string | null | undefined, fallback = "Verified seller"): string {
+  const n = (name ?? "").trim();
+  return n && n.toLowerCase() !== "marketplace seller" ? n : fallback;
+}

@@ -1,4 +1,5 @@
 import { showVat, VAT_ENABLED } from "@/lib/tax";
+import { cartSellerName } from "@/lib/seller-code";
 import * as React from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -269,7 +270,7 @@ function ItemsSection({ cart, readiness }: { cart: BuyerCartResponse; readiness:
             <div className="flex items-center justify-between gap-3 bg-surface-muted px-4 py-2.5">
               <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-foreground">
                 <StorefrontIcon className="size-4 shrink-0" aria-hidden />
-                <span className="truncate">{g.sellerDisplayName || "Seller"}</span>
+                <span className="truncate">{cartSellerName(g.sellerDisplayName, "Seller")}</span>
               </p>
               <p className="shrink-0 text-right text-sm text-muted-foreground">
                 {groupOf(g.sellerId) ? (
@@ -497,7 +498,7 @@ export function OrderSummary({
           {perSeller &&
             perSeller.map((g) => (
               <div key={g.sellerId} className="flex justify-between pl-3 text-xs text-muted-foreground">
-                <dt className="min-w-0 truncate">{g.sellerDisplayName || "Seller"}{g.selectedVehicleType ? ` · ${g.selectedVehicleType}` : ""}</dt>
+                <dt className="min-w-0 truncate">{cartSellerName(g.sellerDisplayName, "Seller")}{g.selectedVehicleType ? ` · ${g.selectedVehicleType}` : ""}</dt>
                 <dd>{formatMoney((g.deliveryFeeSubtotal ?? 0) + (g.deliveryVatAmount ?? 0), r.currency)}</dd>
               </div>
             ))}
@@ -535,6 +536,17 @@ export function OrderSummary({
                     {pending === "address" ? "choose a delivery address" : "choose a delivery vehicle"}
                   </a>
                   . Delivery is priced from it, then you can pay.
+                </span>
+              </p>
+            ) : payMethod === "UNCHOSEN" ? (
+              <p className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs leading-5 text-body">
+                <CreditCardIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span data-testid="summary-next-choose">
+                  Next:{" "}
+                  <a href="#co-payment" className="font-medium underline underline-offset-2">
+                    choose how to pay
+                  </a>
+                  .
                 </span>
               </p>
             ) : payMethod === "BANK_TRANSFER" || payMethod === "CHEQUE" ? (
@@ -579,10 +591,22 @@ export function OrderSummary({
             <ul className="space-y-2">
               {account.length > 0 && (
                 <li className="rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning-soft-foreground">
-                  Checkout is blocked for your account.{" "}
-                  <a href="#co-buyer" className="font-medium underline underline-offset-2">
-                    See Buyer
-                  </a>
+                  {account.every((b) => b.code === "MULTIPLE_ORGANIZATIONS" || b.code === "BUYER_ORGANIZATION_REQUIRED") ? (
+                    <>
+                      Next:{" "}
+                      <a href="#co-buyer" className="font-medium underline underline-offset-2">
+                        choose who you&apos;re buying for
+                      </a>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Checkout is blocked for your account.{" "}
+                      <a href="#co-buyer" className="font-medium underline underline-offset-2">
+                        See Buyer
+                      </a>
+                    </>
+                  )}
                 </li>
               )}
               {general
@@ -760,6 +784,11 @@ export default function CheckoutPage() {
             vehicles={
               deliveryAddressId && plan.needsVehicle && !!readiness.data?.availableVehicleOptions?.length ? (
                 <VehiclePicker options={readiness.data.availableVehicleOptions} selectedId={vehicle?.id ?? readiness.data.selectedVehicleId ?? null} currency={readiness.data.currency} onSelect={(o) => setVehicle({ type: o.vehicleType, id: o.vehicleId })} />
+              ) : deliveryAddressId && plan.needsVehicle && readiness.data && !readiness.isFetching && readiness.data.deliveryMode && !readiness.data.availableVehicleOptions?.length ? (
+                // The server offered no vehicle for StockOut delivery, so it isn't priced. Say so rather than show AED 0.00 as a price.
+                <p role="status" data-testid="no-vehicles" className="mt-3 rounded-lg bg-warning-soft p-3 text-xs leading-5 text-warning-soft-foreground">
+                  StockOut delivery can&apos;t be priced for this address right now: no delivery vehicles were offered. Choose another delivery option, or try again later.
+                </p>
               ) : null
             }
           />

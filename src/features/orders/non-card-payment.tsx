@@ -146,11 +146,18 @@ function PaymentBody({ p, gate = "open" }: { p: BuyerPaymentStatusDto; gate?: Pa
           <span className="font-medium">{label}.</span> Your order goes ahead once StockOut confirms the money has arrived{p.paymentMethod === "CHEQUE" ? " and the cheque has cleared" : ""}.
         </p>
       )}
-      <dl className="grid grid-cols-3 gap-2 text-sm">
-        <Amount label="To pay" value={formatMoney(p.expectedAmount, p.currency)} />
-        <Amount label="Received" value={formatMoney(p.confirmedReceivedAmount, p.currency)} />
-        <Amount label="Outstanding" value={formatMoney(p.outstandingAmount, p.currency)} />
-      </dl>
+      {/* Before the seller confirms nothing is due yet: the server reports 0 outstanding, which reads as "paid". */}
+      {held ? (
+        <dl className="grid grid-cols-3 gap-2 text-sm">
+          <Amount label="To pay" value={formatMoney(p.expectedAmount, p.currency)} />
+        </dl>
+      ) : (
+        <dl className="grid grid-cols-3 gap-2 text-sm">
+          <Amount label="To pay" value={formatMoney(p.expectedAmount, p.currency)} />
+          <Amount label="Received" value={formatMoney(p.confirmedReceivedAmount, p.currency)} />
+          <Amount label="Outstanding" value={formatMoney(p.outstandingAmount, p.currency)} />
+        </dl>
+      )}
       {p.excessAmount > 0 && <p className="text-xs text-muted-foreground">You paid {formatMoney(p.excessAmount, p.currency)} more than needed. StockOut finance will contact you about it.</p>}
       {!cleared && !held && p.instructions && <PaymentInstructions ins={p.instructions} />}
       {!cleared && !held && !p.instructions && (

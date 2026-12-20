@@ -1,4 +1,5 @@
 import * as React from "react";
+import { isRev01 } from "@/lib/orders/policy-version";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarBlankIcon, CheckCircleIcon, HandshakeIcon, PackageIcon, TruckIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -104,6 +105,13 @@ export function SellerFulfilment({ sellerId, sub }: { sellerId: string; sub: Sel
   const [tracking, setTracking] = React.useState("");
 
   if (!inFulfilment(sub)) return null;
+  // Rev.01: StockOut collects the buyer's payment first; nothing ships until it is confirmed.
+  if (step && isRev01(sub) && !sub.paidAtUtc)
+    return (
+      <p className="text-sm text-muted-foreground" data-testid="await-payment">
+        Waiting for the buyer&apos;s payment. Don&apos;t send the goods yet: you can {STEP[step].label.toLowerCase()} once StockOut confirms the payment. We&apos;ll let you know.
+      </p>
+    );
   if (!step)
     return (
       <p className="text-sm text-muted-foreground">

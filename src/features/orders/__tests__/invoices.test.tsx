@@ -60,4 +60,13 @@ describe("seller invoices and payout statement", () => {
     expect(screen.getByText("Your payout").nextSibling).toHaveTextContent("945.00");
     expect(screen.getByText("Still to be sent").nextSibling).toHaveTextContent("945.00");
   });
+
+  it("a 403 on the seller's documents says why instead of hiding the section", async () => {
+    mockFetch([
+      { method: "GET", path: `/api/v1/seller/orders/${SUB}/invoices`, respond: () => ({ status: 403, body: { status: 403, title: "Forbidden" } }) },
+      { method: "GET", path: `/api/v1/seller/orders/${SUB}/settlement-statement`, respond: () => ({ status: 403, body: { status: 403 } }) },
+    ]);
+    renderWithApp([{ path: "/", element: <SellerOrderInvoices sellerId={SELLER} subOrderId={SUB} /> }], "/");
+    expect(await screen.findByTestId("seller-docs-error")).toHaveTextContent(/didn't give your account access/);
+  });
 });

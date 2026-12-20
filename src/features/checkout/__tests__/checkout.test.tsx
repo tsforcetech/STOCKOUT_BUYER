@@ -561,7 +561,7 @@ describe("BE-3 delivery mode per seller", () => {
     expect(within(modes).getByRole("radio", { name: "Apex Steel: Self Collection" })).toBeDisabled();
     // Seller 1 defaults to platform delivery; its freight is priced by the vehicle, not shown as AED 0.
     expect(within(modes).getByRole("radio", { name: "Al Futtaim Engineering LLC: Platform-Arranged Delivery" })).toBeChecked();
-    expect(within(modes).getByText("Priced by the vehicle you choose")).toBeInTheDocument();
+    expect(within(modes).getByText("Priced by the delivery vehicle, after you choose the address")).toBeInTheDocument();
     await userEvent.click(within(modes).getByRole("radio", { name: "Al Futtaim Engineering LLC: Self Collection" }));
     expect(await screen.findByText(/no delivery address is needed/)).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.pathname === "/api/v1/buyer/checkout/quote")).toBe(true));

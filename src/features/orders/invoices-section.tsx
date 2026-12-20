@@ -189,6 +189,18 @@ export function SellerOrderInvoices({ sellerId, subOrderId }: { sellerId: string
     retry: false,
   });
   if (q.isLoading) return <Skeleton className="h-24 w-full rounded-2xl" />;
+  // The server refused or failed: say so, so the seller knows why there is nothing to print (never hide it silently).
+  if (q.error)
+    return (
+      <section className="rounded-2xl border border-border bg-surface p-4" aria-label="Invoices and payout statement">
+        <h2 className="font-heading text-lg font-bold text-foreground">Orders &amp; invoices</h2>
+        <p role="alert" data-testid="seller-docs-error" className="mt-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
+          {isApiError(q.error) && q.error.status === 403
+            ? "Your documents for this order can't be shown: StockOut's server didn't give your account access to them. This is a known issue and is being fixed. Contact StockOut support if you need a copy now."
+            : "Your documents for this order couldn't be loaded. Try again in a moment."}
+        </p>
+      </section>
+    );
   const docs = q.data ?? [];
   // No invoices and no payout statement yet: show nothing rather than an empty box.
   if (!docs.length && !st.data) return null;

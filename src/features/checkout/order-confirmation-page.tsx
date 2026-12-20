@@ -119,7 +119,7 @@ export default function OrderConfirmationPage() {
                 />
               ) : null}
               {!nonCard && <Step icon={<CreditCardIcon />} title="Your card is charged" text="Only for the items sellers confirm." />}
-              <Step icon={<TruckIcon />} title="StockOut delivers to your site" text={`Freight delivery${o.deliveryAmount + o.deliveryVatAmount > 0 ? ` (${formatMoney(o.deliveryAmount + o.deliveryVatAmount, o.currency)}${showVat(o.deliveryVatAmount) ? ", VAT included" : ""})` : ""}. You then have 5 days to check the goods.`} last />
+              <Step icon={<TruckIcon />} {...deliveryStep(o)} last />
             </ol>
           </section>
 
@@ -193,4 +193,17 @@ function Step({ icon, title, text, last = false }: { icon: React.ReactNode; titl
       </div>
     </li>
   );
+}
+
+/** The delivery step, worded by the modes on the order (one mode per seller). */
+function deliveryStep(o: MarketplaceOrderDto): { title: string; text: string } {
+  const modes = new Set(o.subOrders.map((s) => (s.deliveryMode ?? "").toUpperCase()).filter(Boolean));
+  const fee = o.deliveryAmount + o.deliveryVatAmount;
+  const priced = fee > 0 ? ` (${formatMoney(fee, o.currency)}${showVat(o.deliveryVatAmount) ? ", VAT included" : ""})` : "";
+  const check = "You then have 5 days to check the goods.";
+  const only = modes.size === 1 ? [...modes][0] : null;
+  if (only === "SELF_COLLECTION") return { title: "You collect from the seller", text: `The seller tells you when it's ready. ${check}` };
+  if (only === "SELLER_DELIVERY") return { title: "The seller delivers to your site", text: `The seller arranges delivery${priced}. ${check}` };
+  if (only === "PLATFORM_ARRANGED_DELIVERY" || modes.size === 0) return { title: "StockOut delivers to your site", text: `Freight delivery${priced}. ${check}` };
+  return { title: "Delivery or collection", text: `Each seller's part arrives the way you chose at checkout${priced}. ${check}` };
 }

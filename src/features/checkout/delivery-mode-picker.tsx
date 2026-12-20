@@ -1,4 +1,5 @@
 import { formatMoney, formatNumber } from "@/lib/utils/format";
+import { cartSellerName } from "@/lib/seller-code";
 import { cn } from "@/lib/utils/cn";
 import type { SellerSubOrderPreviewDto } from "@/api/types/orders";
 import { PLATFORM_DELIVERY, deliveryOptionsFor, type DeliveryPlan } from "@/lib/orders/delivery-plan";
@@ -7,7 +8,7 @@ import { PLATFORM_DELIVERY, deliveryOptionsFor, type DeliveryPlan } from "@/lib/
 export const hasModeChoice = (groups: SellerSubOrderPreviewDto[] | undefined) => (groups ?? []).some((g) => deliveryOptionsFor(g).length > 1);
 
 const sellerName = (g: SellerSubOrderPreviewDto, i: number) =>
-  g.sellerDisplayName && g.sellerDisplayName !== "Marketplace Seller" ? g.sellerDisplayName : `Seller ${i + 1}`;
+  cartSellerName(g.sellerDisplayName, `Seller ${i + 1}`);
 
 /**
  * BE-3: how each seller's items reach the buyer. Only the modes the server offers for that seller are listed, with the
@@ -60,7 +61,7 @@ export function DeliveryModePicker({
                     <span className="min-w-0">
                       <span className="block font-semibold text-foreground">{o.deliveryModeLabel}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {o.deliveryMode === PLATFORM_DELIVERY ? "Priced by the vehicle you choose" : `Delivery charge ${formatMoney(o.freightAmount, o.currency || "AED")}`}
+                        {o.deliveryMode === PLATFORM_DELIVERY ? "Priced by the delivery vehicle, after you choose the address" : `Delivery charge ${formatMoney(o.freightAmount, o.currency || "AED")}`}
                       </span>
                       {o.pricingNote && <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{o.pricingNote}</span>}
                     </span>

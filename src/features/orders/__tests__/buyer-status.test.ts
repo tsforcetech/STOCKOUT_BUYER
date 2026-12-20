@@ -36,4 +36,10 @@ describe("seller wording and freight steps", () => {
     expect(ORDER_STEPS[stepIndex("received")]).toBe("Delivered");
     expect(parentOrderNumber("SO-10000002-S2")).toBe("SO-10000002");
   });
+
+  it("Rev.01 confirmed but unpaid asks the buyer to pay instead of saying the seller is preparing", () => {
+    const r01 = { status: "CONFIRMED", commercialModel: "PURCHASE_AND_RESALE" };
+    expect(buyerStep(r01).next).toMatch(/^Please pay now/);
+    expect(buyerStep({ ...r01, paidAtUtc: "2026-12-20T11:46:40Z" }).next).toMatch(/seller is preparing/);
+  });
 });

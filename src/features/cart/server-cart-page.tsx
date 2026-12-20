@@ -26,7 +26,7 @@ import { useServerRemove } from "./cart-shared";
 import { cn } from "@/lib/utils/cn";
 import { useCart } from "@/lib/cart/cart-context";
 import { useCartActions, useSavedItems, useServerCart } from "@/lib/cart/server-cart";
-import { safeSellerLabel } from "@/lib/seller-code";
+import { cartSellerName, safeSellerLabel } from "@/lib/seller-code";
 import { CART_LINE_LIMIT, type BuyerCartItemResponse, type BuyerCartResponse, type CheckoutBlockerDto } from "@/api/types/buyer-commerce";
 import { RfqBanner } from "@/features/rfq/rfq-banner";
 import { useGuestMerge } from "./merge-prompt";
@@ -347,7 +347,7 @@ export function ServerCartPage() {
                 <section key={g.sellerId} className="overflow-hidden rounded-2xl border border-border" aria-label={g.sellerDisplayName || safeSellerLabel("")}>
                   <header className="flex items-center justify-between gap-2 border-b border-border bg-surface-muted px-4 py-3 text-sm font-medium text-foreground">
                     <span className="flex items-center gap-2">
-                      <StorefrontIcon className="size-4" /> {g.sellerDisplayName || "Verified seller"}
+                      <StorefrontIcon className="size-4" /> {cartSellerName(g.sellerDisplayName)}
                     </span>
                     <span className="text-muted-foreground">{formatMoney(g.groupSubtotal, cart.currency)}</span>
                   </header>

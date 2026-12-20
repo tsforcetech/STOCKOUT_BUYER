@@ -2,7 +2,7 @@ import { showVat, VAT_ENABLED } from "@/lib/tax";
 import * as React from "react";
 import { useLeavingRows } from "./remove-with-undo";
 import { cn } from "@/lib/utils/cn";
-import { safeSellerLabel } from "@/lib/seller-code";
+import { cartSellerName, safeSellerLabel } from "@/lib/seller-code";
 import { Link, useNavigate } from "react-router";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { CaretDownIcon, ShoppingCartSimpleIcon, TrashIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
@@ -77,7 +77,7 @@ export function CartDrawer() {
                             {item.title}
                           </Link>
                           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {group?.sellerDisplayName || "Verified seller"} · {formatMoney(item.currentPrice, item.currentCurrency)}
+                            {cartSellerName(group?.sellerDisplayName)} · {formatMoney(item.currentPrice, item.currentCurrency)}
                           </p>
                           {item.hasPriceChanged && !unavailable && (
                             <p className="mt-1 text-xs text-warning-soft-foreground">Price changed from {formatMoney(item.addedPrice, item.addedCurrency)}</p>

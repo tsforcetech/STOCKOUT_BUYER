@@ -113,7 +113,8 @@ function MethodChooser({ options, selected, setChoice, props }: { options: Check
   const selectedCode = selected?.paymentMethodCode ?? null;
   const { onMethodChange } = props;
   React.useEffect(() => {
-    onMethodChange?.(selectedCode);
+    // "UNCHOSEN": a choice is offered but none made yet, so the summary doesn't assume card.
+    onMethodChange?.(selectedCode ?? "UNCHOSEN");
   }, [selectedCode, onMethodChange]);
   return (
     <div className="space-y-4">
