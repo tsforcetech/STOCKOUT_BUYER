@@ -69,4 +69,16 @@ describe("seller invoices and payout statement", () => {
     renderWithApp([{ path: "/", element: <SellerOrderInvoices sellerId={SELLER} subOrderId={SUB} /> }], "/");
     expect(await screen.findByTestId("seller-docs-error")).toHaveTextContent(/didn't give your account access/);
   });
+
+  it("a revised purchase order says what it replaces, and the original says it was replaced", async () => {
+    mockFetch([
+      { method: "GET", path: `/api/v1/buyer/orders/${ORD}/invoices`, respond: () => ({ body: { orderId: ORD, orderNumber: "SO-10000023", isCombinedSummaryLegalTaxInvoice: false, summaryNotice: "", pendingObligations: [], documents: [
+        doc("po", "PURCHASE_ORDER", { invoiceNumber: "PO-SO-10000023", grossTotal: 190 }),
+        doc("po1", "PURCHASE_ORDER", { invoiceNumber: "PO-SO-10000023-R1", grossTotal: 95, originalInvoiceId: "po", originalInvoiceNumber: "PO-SO-10000023", issueDateUtc: "2026-12-05T10:00:00Z" }),
+      ] } }) },
+    ]);
+    renderWithApp([{ path: "/", element: <BuyerOrderInvoices orderId={ORD} rev01 /> }], "/");
+    expect(await screen.findByTestId("revised-doc")).toHaveTextContent("replaces PO-SO-10000023");
+    expect(screen.getByTestId("replaced-doc")).toHaveTextContent("Replaced by PO-SO-10000023-R1");
+  });
 });

@@ -75,6 +75,7 @@ export const PREAUTH_MESSAGES: Record<string, string> = {
   PAYMENT_PREAUTH_CURRENCY_UNSUPPORTED: "Payments are only taken in AED.",
   PAYMENT_PREAUTH_AMOUNT_MISMATCH: "Your total changed. Check the updated total, then try again.",
   FREIGHT_QUOTE_EXPIRED: "The delivery price expired. We've fetched a new one; check the total, then try again.",
+  FREIGHT_QUOTE_UNAVAILABLE: "StockOut delivery can't be priced for this address right now. Choose another delivery option, or try again later.",
   FREIGHT_PROVIDER_UNAVAILABLE: "Delivery pricing is unavailable right now. Please try again in a moment.",
   CAPTURED_WITHOUT_ORDER_RECONCILIATION_REQUIRED: CAPTURED_ORPHAN_MESSAGE,
   PAYMENT_METHOD_UNAVAILABLE: "This payment method isn't available for your order. Choose another one.",

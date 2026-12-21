@@ -25,6 +25,7 @@ export const BLOCKER_TEXT: Record<string, string> = {
   FREIGHT_PROVIDER_UNAVAILABLE: "Freight pricing is unavailable right now. Please try again later.",
   // Dynamic delivery pricing (handoff 30 Nov).
   FREIGHT_QUOTE_EXPIRED: "The delivery price has expired. We're getting a new price; check the total before paying.",
+  FREIGHT_QUOTE_UNAVAILABLE: "StockOut delivery can't be priced for this address right now. Choose another delivery option, or try again later.",
   FREIGHT_QUOTE_INVALID: "We couldn't get a delivery price for this order. Please try again in a moment.",
   FREIGHT_COLLECTION_ADDRESS_MISSING: "One seller hasn't set a pickup address yet, so delivery can't be priced. Remove their items or try again later.",
   FREIGHT_DELIVERY_ADDRESS_MISSING: "Your delivery address is incomplete. Edit it under Delivery (street, area, emirate and map pin).",

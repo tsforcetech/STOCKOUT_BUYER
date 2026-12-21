@@ -54,7 +54,7 @@ async function openPdf(get: () => Promise<Blob>, mode: "view" | "download", file
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-function InvoiceRow({ doc, pdf }: { doc: InvoiceSummaryDto; pdf: (inline: boolean) => Promise<Blob> }) {
+function InvoiceRow({ doc, pdf, replacedBy }: { doc: InvoiceSummaryDto; pdf: (inline: boolean) => Promise<Blob>; replacedBy?: string | null }) {
   const [busy, setBusy] = React.useState<"view" | "download" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const credit = doc.documentType.endsWith("CREDIT_NOTE");
@@ -85,6 +85,13 @@ function InvoiceRow({ doc, pdf }: { doc: InvoiceSummaryDto; pdf: (inline: boolea
           {doc.subOrderNumber ? ` · ${doc.subOrderNumber}` : ""}
           {credit && doc.originalInvoiceNumber ? ` · for ${doc.originalInvoiceNumber}` : ""}
         </p>
+        {/* FE19-19A: after a partial acceptance StockOut issues a revised purchase order (-R1) that replaces the original. */}
+        {!credit && doc.originalInvoiceNumber && (
+          <p className="text-xs font-medium text-foreground" data-testid="revised-doc">Revised: replaces {doc.originalInvoiceNumber} with the quantities the seller accepted.</p>
+        )}
+        {replacedBy && (
+          <p className="text-xs text-muted-foreground" data-testid="replaced-doc">Replaced by {replacedBy}. Kept for your records.</p>
+        )}
         {STATUS[doc.documentStatus] && <p className="text-xs text-muted-foreground">{STATUS[doc.documentStatus]}</p>}
         {error && (
           <p role="alert" className="mt-1 text-xs text-danger-soft-foreground">
@@ -119,7 +126,7 @@ function InvoiceList({ docs, pdf }: { docs: InvoiceSummaryDto[]; pdf: (doc: Invo
   return (
     <ul className="divide-y divide-border">
       {sorted.map((d) => (
-        <InvoiceRow key={d.invoiceId} doc={d} pdf={(inline) => pdf(d, inline)} />
+        <InvoiceRow key={d.invoiceId} doc={d} pdf={(inline) => pdf(d, inline)} replacedBy={docs.find((x) => !x.documentType.endsWith("CREDIT_NOTE") && x.originalInvoiceId === d.invoiceId)?.invoiceNumber ?? null} />
       ))}
     </ul>
   );

@@ -91,6 +91,7 @@ export const isUncertainPlacement = (e: unknown) => !isApiError(e) || e.kind ===
 
 /** OrderPlacementApiErrorCodes / OrderPlacementErrorCodes / COM-DEL-01 codes → buyer wording. */
 export const PLACEMENT_MESSAGES: Record<string, string> = {
+  FREIGHT_QUOTE_UNAVAILABLE: "StockOut delivery can't be priced for this address right now. Choose another delivery option, or try again later. Nothing is charged.",
   ORDER_PLACEMENT_CATALOG_LISTING_MISMATCH: "One of the items changed while you were paying (price, quantity or details). Check your cart and try again; nothing is charged.",
   ORDER_PLACEMENT_LISTING_VERSION_UNAVAILABLE: "One of the items is no longer available in the version you added. Check your cart and try again; nothing is charged.",
   ORDER_PLACEMENT_DISABLED: "Ordering isn't open yet. Your payment stays a hold on your card; nothing is charged.",
