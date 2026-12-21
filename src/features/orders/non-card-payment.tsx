@@ -106,13 +106,14 @@ export function NonCardPaymentPanel({ orderId, subOrders }: { orderId: string; s
   );
 }
 
-type PayGate = "open" | "waiting-seller" | "nothing-confirmed";
+type PayGate = "open" | "waiting-seller" | "nothing-confirmed" | "cancelled";
 
 /** Whether the buyer may pay yet: only once no seller part is waiting, and at least one seller confirmed. */
 export function payGate(subOrders?: Array<{ status: string }>): PayGate {
   if (!subOrders?.length) return "open";
   if (subOrders.some((s) => isPendingConfirmation(s.status))) return "waiting-seller";
-  if (subOrders.every((s) => statusIs(s.status, "REJECTED") || statusIs(s.status, "CANCELLED") || statusIs(s.status, "EXPIRED"))) return "nothing-confirmed";
+  if (subOrders.every((s) => statusIs(s.status, "REJECTED") || statusIs(s.status, "CANCELLED") || statusIs(s.status, "EXPIRED")))
+    return subOrders.some((s) => statusIs(s.status, "CANCELLED")) ? "cancelled" : "nothing-confirmed";
   return "open";
 }
 
@@ -131,6 +132,11 @@ function PaymentBody({ p, gate = "open" }: { p: BuyerPaymentStatusDto; gate?: Pa
               <span className="font-medium">Waiting for the seller to confirm your order.</span> Please don&apos;t pay yet. Once the seller confirms (usually within 24 hours), the {how} and the
               proof upload appear here and we&apos;ll let you know.
             </>
+          ) : gate === "cancelled" ? (
+            <>
+              <span className="font-medium">No payment needed.</span> This order was cancelled, so please don&apos;t pay for it. If you already sent money, contact StockOut
+              support with reference <span className="font-mono">{p.paymentReference}</span> and we&apos;ll refund it.
+            </>
           ) : (
             <>
               <span className="font-medium">No payment needed.</span> The seller couldn&apos;t supply this order, so there is nothing to pay.
@@ -148,9 +154,11 @@ function PaymentBody({ p, gate = "open" }: { p: BuyerPaymentStatusDto; gate?: Pa
       )}
       {/* Before the seller confirms nothing is due yet: the server reports 0 outstanding, which reads as "paid". */}
       {held ? (
-        <dl className="grid grid-cols-3 gap-2 text-sm">
-          <Amount label="To pay" value={formatMoney(p.expectedAmount, p.currency)} />
-        </dl>
+        gate === "waiting-seller" && (
+          <dl className="grid grid-cols-3 gap-2 text-sm">
+            <Amount label="To pay" value={formatMoney(p.expectedAmount, p.currency)} />
+          </dl>
+        )
       ) : (
         <dl className="grid grid-cols-3 gap-2 text-sm">
           <Amount label="To pay" value={formatMoney(p.expectedAmount, p.currency)} />
@@ -470,6 +478,9 @@ export function useOrderPaymentEntry(order: Pick<MarketplaceOrderDto, "orderId" 
   const cheque = p?.paymentMethod === "CHEQUE" || order.subOrders.some((s) => s.paymentMethod === "CHEQUE");
   if (p && (p.clearedAtUtc || p.obligationStatus === "CLEARED")) return { label: "Paid", tone: "success" as const };
   if (p && p.confirmedReceivedAmount > 0) return { label: "Partly paid", tone: "warning" as const };
+  // Cancelled or nothing confirmed: not payable, even while the server still shows the payment as open.
+  const gate = payGate(order.subOrders);
+  if (gate === "cancelled" || gate === "nothing-confirmed") return { label: "No payment due", tone: "neutral" as const };
   if (p?.obligationStatus === "EVIDENCE_SUBMITTED") return { label: "Proof sent · checking", tone: "info" as const };
   return { label: cheque ? "Awaiting cheque" : "Awaiting bank payment", tone: "warning" as const };
 }
