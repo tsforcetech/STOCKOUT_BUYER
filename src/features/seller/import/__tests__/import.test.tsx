@@ -126,7 +126,12 @@ describe("E2 bulk import", () => {
           body: preview(state, [
             row(1, state === "COMPLETED" ? "CREATED" : "VALID", state === "COMPLETED" ? { createdListingId: "l-1" } : {}),
             row(2, "WARNING", { warnings: [{ code: "IMAGE_MISSING", field: "image_1", message: "Image not found in ZIP." }] }),
-            row(3, "INVALID", { errors: [{ code: "PRICE_REQUIRED", field: "price", message: "Price is required." }] }),
+            row(3, "INVALID", {
+              errors: [
+                { code: "PRICE_REQUIRED", field: "price", message: "Price is required." },
+                { code: "LOCATION_CITY_REQUIRED", field: "City", message: "City is required." },
+              ],
+            }),
           ]),
         }),
       },
@@ -159,6 +164,8 @@ describe("E2 bulk import", () => {
 
     // Job page: rows with their server messages, nothing imported yet.
     expect(await screen.findByText("Price is required.")).toBeInTheDocument();
+    // A missing city is explained with what to put in the column, not just "City is required."
+    expect(screen.getByText(/Add the pickup city or area \(for example Al Quoz\) in the City column/)).toBeInTheDocument();
     expect(screen.getByText("Image not found in ZIP.")).toBeInTheDocument();
     const order = calls.filter((c) => c.url.pathname.startsWith(BASE) && c.method === "POST").map((c) => c.url.pathname.replace(BASE, "") || "/");
     expect(order).toEqual(["/", `/${JOB}/upload-excel`, `/${JOB}/upload-images-zip`, `/${JOB}/validate`]);

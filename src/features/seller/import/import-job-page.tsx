@@ -37,6 +37,14 @@ const STUCK_MS = 15 * 60_000;
  * E2 import job: shows the server's check results row by row, lets the owner confirm, then follows the job until
  * the server reports it finished. Status always comes from the API; a lost connection is never shown as success.
  */
+/** Plain-language fixes for the row problems sellers meet most (server codes, CategoryListingValidator / BulkImportService). */
+const ROW_FIX: Record<string, string> = {
+  LOCATION_CITY_REQUIRED: "Add the pickup city or area (for example Al Quoz) in the City column. A city is needed whenever an emirate is given.",
+  MARKETPLACE_LISTING_LOCATION_INVALID: "Add the pickup city or area in the City column. Emirate and city are needed together.",
+  UNIT_NOT_ALLOWED: "This category has no units set up yet, so StockOut must add them before it can be imported. Contact StockOut support, or choose another category.",
+  CONDITION_NOT_ALLOWED: "This condition isn't allowed in this category. Use one of the category's conditions, or contact StockOut support.",
+};
+
 export default function SellerImportJobPage() {
   const seller = useActiveSeller();
   const { jobId = "" } = useParams();
@@ -461,7 +469,7 @@ function RowLine({ jobId, row }: { jobId: string; row: BulkImportRowPreviewDto }
             {messages.map((m, i) => (
               <li key={`${m.code}-${i}`} className={m.kind === "error" ? "text-danger" : "text-warning-soft-foreground"}>
                 {m.column || m.field ? <span className="font-medium">{m.column || m.field}: </span> : null}
-                {m.message || m.code}
+                {(m.code && ROW_FIX[m.code]) || m.message || m.code}
               </li>
             ))}
           </ul>

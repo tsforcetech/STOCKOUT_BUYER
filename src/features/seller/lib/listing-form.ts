@@ -54,7 +54,15 @@ export const listingFormSchema = z
     const filled = parts.filter(Boolean).length;
     if (filled > 0 && filled < 3) {
       (["countryCode", "stateOrEmirate", "city"] as const).forEach((k) => {
-        if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: "Fill in country, emirate/state and city together, or leave all three empty." });
+        if (!v[k])
+          ctx.addIssue({
+            code: "custom",
+            path: [k],
+            message:
+              k === "city" && v.stateOrEmirate
+                ? "Add the city or area. This listing was saved with an emirate but no city, and StockOut now needs both."
+                : "Fill in country, emirate/state and city together, or leave all three empty.",
+          });
       });
     }
   });
