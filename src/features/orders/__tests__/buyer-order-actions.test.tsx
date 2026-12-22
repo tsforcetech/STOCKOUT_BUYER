@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithApp } from "@/test/render";
 import { mockFetch } from "@/test/http";
@@ -48,7 +48,7 @@ describe("buyer order changes before dispatch (OJ-04 / OJ-05)", () => {
 
   it("cancels the whole order with a reason, the order version and one idempotency key; says nothing was charged", async () => {
     const posts: Array<Record<string, unknown>> = [];
-    mockFetch([{ method: "POST", path: `/api/v1/buyer/orders/${O1}/cancel`, respond: (r) => (posts.push(r.body as Record<string, unknown>), { body: { cancelled: true, code: "CANCELLATION_SUCCESSFUL", message: "ok", order: order({ status: "CANCELLED" }) } }) }]);
+    mockFetch([{ method: "POST", path: `/api/v1/buyer/orders/${O1}/cancel`, respond: (r) => (posts.push(r.body as Record<string, unknown>), { body: { cancelled: true, code: "CANCELLATION_SUCCESSFUL", message: "ok", cancellationRequestReference: "CXL-77", inventoryCompensationStatus: "PENDING_FINANCIAL_RECONCILIATION", order: order({ status: "CANCELLED" }) } }) }]);
     at(order());
     expect(screen.getByText("Delivering to")).toBeInTheDocument();
     expect(screen.getByText("Tower 1, Al Rasheed St")).toBeInTheDocument();
@@ -58,13 +58,13 @@ describe("buyer order changes before dispatch (OJ-04 / OJ-05)", () => {
     await userEvent.click(within(dlg).getByRole("combobox", { name: /Why are you cancelling/ }));
     await userEvent.click(await screen.findByRole("option", { name: "I ordered by mistake" }));
     await userEvent.click(within(dlg).getByRole("button", { name: "Cancel order" }));
-    expect(await screen.findByText(/Order cancelled\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Order cancelled\. Reference CXL-77\. StockOut Finance will review the payment side\./)).toBeInTheDocument();
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ reason: "I ordered by mistake", expectedRowVersion: ORV });
     expect(String(posts[0].idempotencyKey)).toMatch(/^buyer_cancel_/);
   });
 
-  it("cancels one seller's part with that part's own version; a refusal is explained, not retried", async () => {
+  it("cancels one seller's part with the parent order's version; a refusal is explained, not retried", async () => {
     const posts: Array<Record<string, unknown>> = [];
     mockFetch([
       {
@@ -80,7 +80,8 @@ describe("buyer order changes before dispatch (OJ-04 / OJ-05)", () => {
     await userEvent.click(within(dlg).getByRole("button", { name: "Cancel these items" }));
     expect(await within(dlg).findByText(/already on its way/)).toBeInTheDocument();
     expect(posts).toHaveLength(1);
-    expect(posts[0].expectedRowVersion).toBe("AAAAAAAAC/t=");
+    expect(posts[0].expectedRowVersion).toBe(ORV);
+    expect(screen.queryByText(/Items from Emcore cancelled/)).toBeNull();
   });
 
   it("changes the address with If-Match = order version, skipping the current address", async () => {
@@ -146,5 +147,27 @@ describe("cancellation preview (delivery-cancellation handoff 30 Nov)", () => {
     const dlg = await screen.findByRole("alertdialog");
     expect(await within(dlg).findByText(/finance team will review the refund by hand/)).toBeInTheDocument();
     expect(within(dlg).queryByText("You get back")).toBeNull();
+  });
+
+  it("a stale-version conflict on the whole-order cancel reloads, never shows 'cancelled', and the next try uses a new key", async () => {
+    const posts: Array<Record<string, unknown>> = [];
+    mockFetch([{ method: "POST", path: `/api/v1/buyer/orders/${O1}/cancel`, respond: (r) => (posts.push(r.body as Record<string, unknown>), { status: 409, body: { status: 409, code: "CONCURRENCY_CONFLICT", detail: "changed" } }) }]);
+    at(order());
+    await userEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    const dlg = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Cancel order" }));
+    expect(await within(dlg).findByText(/changed while you were looking/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Order cancelled/)).toBeNull();
+    await userEvent.click(within(dlg).getByRole("button", { name: "Cancel order" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1].idempotencyKey).not.toBe(posts[0].idempotencyKey);
+  });
+
+  it("a bank-transfer order's cancel says not to transfer money instead of talking about a card hold", async () => {
+    at(order({ paymentMethod: "BANK_TRANSFER" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    const dlg = await screen.findByRole("alertdialog");
+    expect(within(dlg).getByText(/Don't transfer money for the cancelled items/)).toBeInTheDocument();
+    expect(within(dlg).queryByText(/hold on your card/)).toBeNull();
   });
 });

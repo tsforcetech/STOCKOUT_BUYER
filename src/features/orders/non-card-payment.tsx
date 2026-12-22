@@ -134,8 +134,8 @@ function PaymentBody({ p, gate = "open" }: { p: BuyerPaymentStatusDto; gate?: Pa
             </>
           ) : gate === "cancelled" ? (
             <>
-              <span className="font-medium">No payment needed.</span> This order was cancelled, so please don&apos;t pay for it. If you already sent money, contact StockOut
-              support with reference <span className="font-mono">{p.paymentReference}</span> and we&apos;ll refund it.
+              <span className="font-medium">Order cancelled — do not transfer payment.</span> If you already sent money, contact StockOut support with reference{" "}
+              <span className="font-mono">{p.paymentReference}</span> and Finance will review it.
             </>
           ) : (
             <>
@@ -480,7 +480,8 @@ export function useOrderPaymentEntry(order: Pick<MarketplaceOrderDto, "orderId" 
   if (p && p.confirmedReceivedAmount > 0) return { label: "Partly paid", tone: "warning" as const };
   // Cancelled or nothing confirmed: not payable, even while the server still shows the payment as open.
   const gate = payGate(order.subOrders);
-  if (gate === "cancelled" || gate === "nothing-confirmed") return { label: "No payment due", tone: "neutral" as const };
+  if (gate === "cancelled") return { label: "Cancelled — don't pay", tone: "neutral" as const };
+  if (gate === "nothing-confirmed") return { label: "Not confirmed — don't pay", tone: "neutral" as const };
   if (p?.obligationStatus === "EVIDENCE_SUBMITTED") return { label: "Proof sent · checking", tone: "info" as const };
   return { label: cheque ? "Awaiting cheque" : "Awaiting bank payment", tone: "warning" as const };
 }

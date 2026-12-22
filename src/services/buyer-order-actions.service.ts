@@ -16,6 +16,7 @@ export interface BuyerCancelResponse {
   cancelled: boolean;
   isIdempotentReplay: boolean;
   cancellationStatus: string;
+  cancellationRequestReference?: string | null;
   inventoryCompensationStatus: string;
   financialReconciliationStatus: string;
   paymentExecutionStatus: string;

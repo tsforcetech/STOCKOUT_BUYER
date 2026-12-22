@@ -12,7 +12,7 @@ import { formatMoney } from "@/lib/utils/format";
 import { newId } from "@/lib/utils/id";
 import { cn } from "@/lib/utils/cn";
 import type { MarketplaceOrderDto, OrderReconciliationSummaryDto, SellerSubOrderDto } from "@/api/types/orders";
-import { buyerOrderActions } from "@/services/buyer-order-actions.service";
+import { buyerOrderActions, type BuyerCancelResponse } from "@/services/buyer-order-actions.service";
 import { orderKeys } from "@/services/orders.service";
 import { addressKeys, addressesService, type AddressOwner } from "@/services/addresses.service";
 import { addressLine } from "@/features/addresses/addresses-page";
@@ -41,6 +41,9 @@ export const canChangeAddress = (o: MarketplaceOrderDto) => !terminalOrder(o) &&
 const MESSAGES: Record<string, string> = {
   CONCURRENCY_CONFLICT: "This order changed while you were looking at it. We've reloaded it; check it and try again.",
   INVALID_ROW_VERSION: "This order needs reloading. We've refreshed it; try again.",
+  MISSING_IF_MATCH: "This order needs reloading. We've refreshed it; try again.",
+  MANDATORY_CANCELLATION_REASON: "Choose why you're cancelling.",
+  IDEMPOTENCY_CONFLICT: "This order changed after you opened the cancel window. We've reloaded it; check it and try again.",
   CANCELLATION_BLOCKED: "This order can't be cancelled any more.",
   SUB_ORDER_NOT_FOUND: "We couldn't find that part of the order. We've reloaded it.",
   ORDER_IN_TERMINAL_STATE: "This order is finished, so its address can't be changed.",
@@ -67,14 +70,32 @@ function actionMessage(e: unknown): string {
   if (/^(CUTOFF|AMENDMENT|DELIVERY_ADDRESS)/i.test(e.code ?? "")) return "Address changes aren't available for this order right now. Contact StockOut support to change it.";
   return getErrorMessage(e);
 }
-const needsReload = (e: unknown) => isApiError(e) && (e.status === 409 || e.code === "INVALID_ROW_VERSION");
+const needsReload = (e: unknown) => isApiError(e) && (e.status === 409 || e.code === "INVALID_ROW_VERSION" || e.code === "MISSING_IF_MATCH");
 
 const REASONS = ["I changed my mind", "I ordered by mistake", "I found it elsewhere", "The delivery takes too long", "Other"];
 
 /** Card hold vs charged money: the copy follows the order's actual payment state, never the request. */
 function moneyLine(o: MarketplaceOrderDto) {
+  const method = (o.paymentMethod ?? "CARD").toUpperCase();
+  if (method !== "CARD")
+    return "Don't transfer money for the cancelled items. If you already sent money, StockOut Finance will review it and contact you; this isn't a refund confirmation.";
   if (statusIs(o.paymentStatus, "CAPTURED")) return "You were charged for this order, so StockOut will review the refund and tell you when it's sent.";
   return "Nothing was charged. The hold on your card for the cancelled items is released; your bank may take a few days to show it.";
+}
+
+/** What the server said happened after the cancel was saved (cancellation hotfix, 22 Dec). Never claims a refund or restored stock. */
+export function cancelOutcomeLine(res: unknown) {
+  const r = (res ?? {}) as Partial<BuyerCancelResponse> & { cancellationRequestReference?: string | null };
+  const ref = r.cancellationRequestReference ? ` Reference ${r.cancellationRequestReference}.` : "";
+  const replay = r.isIdempotentReplay || r.code === "CANCELLATION_ALREADY_PROCESSED" ? " It was already cancelled." : "";
+  const st = (r.inventoryCompensationStatus ?? "").toUpperCase();
+  const next =
+    st === "PENDING_FINANCIAL_RECONCILIATION"
+      ? " StockOut Finance will review the payment side."
+      : st === "MANUAL_REVIEW_REQUIRED" || st === "NO_RESERVATIONS_FOUND"
+        ? " Our support team will review this cancellation."
+        : "";
+  return `${replay}${ref}${next}`;
 }
 
 function useRefreshOrder(orderId: string) {
@@ -84,7 +105,7 @@ function useRefreshOrder(orderId: string) {
 
 /* -------------------------------------------------------------- cancel dialog -------------------------------------------------------------- */
 
-function CancelDialog({ open, onOpenChange, title, description, confirmLabel, run, onDone, preview, previewKey }: {
+function CancelDialog({ open, onOpenChange, title, description, confirmLabel, run, onDone, onReload, preview, previewKey }: {
   /** Server-calculated refund for this cancellation; shown before confirming. */
   preview?: (signal?: AbortSignal) => Promise<CancellationPreviewDto>;
   previewKey?: readonly unknown[];
@@ -94,7 +115,8 @@ function CancelDialog({ open, onOpenChange, title, description, confirmLabel, ru
   description: string;
   confirmLabel: string;
   run: (body: { reason: string; remarks: string | null; idempotencyKey: string }) => Promise<unknown>;
-  onDone: () => void;
+  onDone: (res?: unknown) => void;
+  onReload: () => void;
 }) {
   const pq = useQuery({
     queryKey: ["buyer-cancel-preview", ...(previewKey ?? [])],
@@ -117,12 +139,16 @@ function CancelDialog({ open, onOpenChange, title, description, confirmLabel, ru
     setBusy(true);
     setError(null);
     try {
-      await run({ reason: other ? remarks.trim() : reason, remarks: other ? null : remarks.trim() || null, idempotencyKey: key.current });
+      const res = await run({ reason: other ? remarks.trim() : reason, remarks: other ? null : remarks.trim() || null, idempotencyKey: key.current });
       onOpenChange(false);
-      onDone();
+      onDone(res);
     } catch (e) {
       setError(e);
-      if (needsReload(e)) onDone();
+      // After a reload the version changes, so the next attempt is a new request with a new key (never the old key with a different body).
+      if (needsReload(e)) {
+        key.current = `buyer_cancel_${newId()}`;
+        onReload();
+      }
     } finally {
       setBusy(false);
     }
@@ -165,7 +191,7 @@ function CancelDialog({ open, onOpenChange, title, description, confirmLabel, ru
 /** "Cancel this seller's part" on a seller section of the order page. */
 export function CancelSellerPart({ order, sub }: { order: MarketplaceOrderDto; sub: SellerSubOrderDto }) {
   const [open, setOpen] = React.useState(false);
-  const [done, setDone] = React.useState(false);
+  const [done, setDone] = React.useState<boolean | string>(false);
   const refresh = useRefreshOrder(order.orderId);
   if (!canCancelPart(order, sub)) return null;
   const seller = sub.sellerTradingName || sub.sellerLegalName || "this seller";
@@ -174,17 +200,19 @@ export function CancelSellerPart({ order, sub }: { order: MarketplaceOrderDto; s
       <Button size="sm" variant="ghost" className="text-danger" onClick={() => setOpen(true)}>
         <XCircleIcon /> Cancel these items
       </Button>
-      {done && <span className="sr-only" role="status">Items from {seller} cancelled.</span>}
+      {done && <span className="sr-only" role="status">Items from {seller} cancelled.{typeof done === "string" ? done : ""}</span>}
       <CancelDialog
         open={open}
         onOpenChange={setOpen}
         title={`Cancel the items from ${seller}?`}
         description={`Only ${sub.subOrderNumber} is cancelled; the rest of your order carries on. ${moneyLine(order)}`}
         confirmLabel="Cancel these items"
-        run={(b) => buyerOrderActions.cancelSubOrder(order.orderId, sub.subOrderId, { ...b, expectedRowVersion: sub.rowVersion })}
+        // The server checks the parent order's version for a part cancel too (handoff 22 Dec §3).
+        run={(b) => buyerOrderActions.cancelSubOrder(order.orderId, sub.subOrderId, { ...b, expectedRowVersion: order.rowVersion })}
         preview={(signal) => buyerOrderActions.cancelPartPreview(order.orderId, sub.subOrderId, signal)}
-        previewKey={[order.orderId, sub.subOrderId, sub.rowVersion]}
-        onDone={() => (setDone(true), void refresh())}
+        previewKey={[order.orderId, sub.subOrderId, order.rowVersion]}
+        onDone={(res) => (setDone(cancelOutcomeLine(res) || true), void refresh())}
+        onReload={() => void refresh()}
       />
     </>
   );
@@ -317,12 +345,12 @@ export function DeliveryAddressCard({ order }: { order: MarketplaceOrderDto }) {
 /** Cancel the whole order while nothing is dispatched. */
 export function CancelOrderCard({ order }: { order: MarketplaceOrderDto }) {
   const [open, setOpen] = React.useState(false);
-  const [done, setDone] = React.useState(false);
+  const [done, setDone] = React.useState<string | null>(null);
   const refresh = useRefreshOrder(order.orderId);
-  if (done)
+  if (done != null)
     return (
       <p role="status" className="rounded-2xl bg-success-soft p-4 text-sm leading-6 text-success-soft-foreground">
-        Order cancelled. {moneyLine(order)}
+        Order cancelled.{done} {moneyLine(order)}
       </p>
     );
   if (!canCancelOrder(order)) return null;
@@ -341,7 +369,8 @@ export function CancelOrderCard({ order }: { order: MarketplaceOrderDto }) {
         run={(b) => buyerOrderActions.cancelOrder(order.orderId, { ...b, expectedRowVersion: order.rowVersion })}
         preview={(signal) => buyerOrderActions.cancelPreview(order.orderId, signal)}
         previewKey={[order.orderId, order.rowVersion]}
-        onDone={() => (setDone(true), void refresh())}
+        onDone={(res) => (setDone(cancelOutcomeLine(res)), void refresh())}
+        onReload={() => void refresh()}
       />
     </section>
   );

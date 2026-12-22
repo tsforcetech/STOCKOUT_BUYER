@@ -168,14 +168,14 @@ describe("buyer payment panel for a bank transfer order", () => {
   it("when every seller rejected, the buyer is told there is nothing to pay", async () => {
     mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status() }) }]);
     renderWithApp([{ path: "/x", element: <NonCardPaymentPanel orderId={ORDER} subOrders={[{ status: "REJECTED" }]} /> }], "/x");
-    expect(await screen.findByTestId("pay-after-seller")).toHaveTextContent(/No payment needed/);
+    expect(await screen.findByTestId("pay-after-seller")).toHaveTextContent(/No payment needed|do not transfer payment/);
     expect(screen.queryByRole("button", { name: /send proof/ })).not.toBeInTheDocument();
   });
 
   it("a cancelled order is not payable even while the server still shows the payment open", async () => {
     mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ obligationStatus: "AWAITING_TRANSFER" }) }) }]);
     renderWithApp([{ path: "/x", element: <NonCardPaymentPanel orderId={ORDER} subOrders={[{ status: "CANCELLED" }]} /> }], "/x");
-    expect(await screen.findByTestId("pay-after-seller")).toHaveTextContent(/This order was cancelled, so please don't pay for it/);
+    expect(await screen.findByTestId("pay-after-seller")).toHaveTextContent(/Order cancelled — do not transfer payment/);
     expect(screen.queryByRole("button", { name: /send proof/ })).not.toBeInTheDocument();
     expect(screen.queryByText("To pay")).not.toBeInTheDocument();
   });
@@ -196,11 +196,11 @@ describe("buyer payment panel for a bank transfer order", () => {
     expect(screen.queryByText("Payment pending")).not.toBeInTheDocument();
   });
 
-  it("the payment badge on a cancelled bank order says No payment due, not Awaiting bank payment", async () => {
+  it("the payment badge on a cancelled bank order says Cancelled — don't pay, not Awaiting bank payment", async () => {
     mockFetch([{ method: "GET", path: `/api/v1/buyer/orders/${ORDER}/payment`, respond: () => ({ body: status({ obligationStatus: "AWAITING_TRANSFER" }) }) }]);
     const Probe = () => <p>{useOrderPaymentEntry({ orderId: ORDER, paymentStatus: "PENDING_AUTHORIZATION", subOrders: [{ paymentMethod: "BANK_TRANSFER", status: "CANCELLED" }] as never }).label}</p>;
     renderWithApp([{ path: "/x", element: <Probe /> }], "/x");
-    expect(await screen.findByText("No payment due")).toBeInTheDocument();
+    expect(await screen.findByText("Cancelled — don't pay")).toBeInTheDocument();
     expect(screen.queryByText("Awaiting bank payment")).not.toBeInTheDocument();
   });
 
