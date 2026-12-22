@@ -71,6 +71,9 @@ describe("sign-in popup", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Send reset instructions" }));
     expect(await within(dialog).findByText("Check your inbox")).toBeInTheDocument();
     expect(calls.some((c) => c.url.pathname.includes("forgot"))).toBe(true);
+    expect(within(dialog).getByTestId("reset-help")).toHaveTextContent(/Spam or Junk/);
+    // The server ignores a repeat within a minute, so "Send again" waits.
+    expect(within(dialog).getByRole("button", { name: /Send again in \d+s/ })).toBeDisabled();
     await userEvent.click(within(dialog).getByRole("button", { name: "Back to log in" }));
     expect(within(dialog).getByRole("heading", { name: "Log in" })).toBeInTheDocument();
   });

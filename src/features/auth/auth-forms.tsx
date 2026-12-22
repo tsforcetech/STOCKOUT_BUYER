@@ -538,28 +538,58 @@ const forgotSchema = z.object({ emailOrMobile: z.string().trim().min(1, "Enter y
 export function ForgotPasswordForm({ Frame, back, onResetCode }: { Frame: AuthFrame; back: AuthLink; onResetCode?: () => void }) {
   const [sent, setSent] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // The server ignores a second request within a minute, so "Send again" waits that long.
+  const [wait, setWait] = React.useState(0);
+  const [resending, setResending] = React.useState(false);
   const form = useForm<z.infer<typeof forgotSchema>>({ resolver: zodResolver(forgotSchema), defaultValues: { emailOrMobile: "" } });
+  React.useEffect(() => {
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [wait]);
 
   const onSubmit = form.handleSubmit(async (values) => {
     setError(null);
     try {
       await authService.forgotPassword(values.emailOrMobile.trim());
       setSent(true);
+      setWait(60);
     } catch (err) {
       setError(getErrorMessage(err));
     }
   });
+  const resend = async () => {
+    setError(null);
+    setResending(true);
+    try {
+      await authService.forgotPassword(form.getValues("emailOrMobile").trim());
+      setWait(60);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setResending(false);
+    }
+  };
 
   return (
     <Frame title="Reset your password" subtitle={sent ? "Check your inbox" : "We'll email you a reset link"}>
       {sent ? (
         <div className="w-full space-y-6">
           <p className="text-sm text-body">If an account exists for that address, password reset instructions have been sent. The link expires in 15 minutes.</p>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground" data-testid="reset-help">
+            <li>It can take a few minutes. Check your Spam or Junk folder for an email from &ldquo;Stockout Security&rdquo;.</li>
+            <li>Never finished signing up? Log in with your email and password to get a new verification code first.</li>
+            <li>Still nothing? Contact StockOut support and we&apos;ll help you sign in.</li>
+          </ul>
+          <FormError message={error} />
           <div className="flex flex-col items-center gap-3">
             <Button asChild size="lg" className="w-full">
               <Link to="/reset-password" onClick={onResetCode}>
                 I have a reset code
               </Link>
+            </Button>
+            <Button variant="secondary" size="lg" className="w-full" disabled={wait > 0} loading={resending} onClick={() => void resend()}>
+              {wait > 0 ? `Send again in ${wait}s` : "Send again"}
             </Button>
             <SwitchLink link={back} className="text-sm text-muted-foreground hover:text-foreground">
               Back to log in
