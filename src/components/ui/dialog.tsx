@@ -95,12 +95,14 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   tone?: "danger" | "primary";
   loading?: boolean;
+  /** Blocks the confirm button (e.g. the server said the action isn't allowed). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   children?: React.ReactNode;
 }
 
 /** Confirmation for destructive or irreversible actions. Stays open while `loading`. */
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", tone = "danger", loading, onConfirm, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", tone = "danger", loading, confirmDisabled, onConfirm, children }: ConfirmDialogProps) {
   return (
     <AlertPrimitive.Root open={open} onOpenChange={(next) => !loading && onOpenChange(next)}>
       <AlertPrimitive.Portal>
@@ -118,6 +120,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
             <Button
               variant={tone === "danger" ? "danger" : "primary"}
               loading={loading}
+              disabled={confirmDisabled}
               onClick={(e) => {
                 e.preventDefault();
                 onConfirm();

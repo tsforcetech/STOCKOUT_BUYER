@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils/cn";
 import type { MarketplaceOrderDto, OrderReconciliationSummaryDto, SellerSubOrderDto } from "@/api/types/orders";
 import { buyerOrderActions, type BuyerCancelResponse } from "@/services/buyer-order-actions.service";
 import { orderKeys } from "@/services/orders.service";
+import { nonCardPaymentKeys } from "@/services/non-card-payment.service";
 import { addressKeys, addressesService, type AddressOwner } from "@/services/addresses.service";
 import { addressLine } from "@/features/addresses/addresses-page";
 import { deliveryAddressLines } from "@/features/checkout/order-confirmation-page";
@@ -100,7 +101,12 @@ export function cancelOutcomeLine(res: unknown) {
 
 function useRefreshOrder(orderId: string) {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: orderKeys.buyerDetail(orderId) }), qc.invalidateQueries({ queryKey: orderKeys.buyerList })]);
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: orderKeys.buyerDetail(orderId) }),
+      qc.invalidateQueries({ queryKey: orderKeys.buyerList }),
+      qc.invalidateQueries({ queryKey: nonCardPaymentKeys.status(orderId) }),
+    ]);
 }
 
 /* -------------------------------------------------------------- cancel dialog -------------------------------------------------------------- */
@@ -162,6 +168,8 @@ function CancelDialog({ open, onOpenChange, title, description, confirmLabel, ru
       confirmLabel={confirmLabel}
       cancelLabel="Keep it"
       loading={busy}
+      // The preview is authoritative: when the server says no, the buyer can't submit (handoff 22 Dec §2).
+      confirmDisabled={shown?.isEligible === false}
       onConfirm={() => void submit()}
     >
       <div className="space-y-3">

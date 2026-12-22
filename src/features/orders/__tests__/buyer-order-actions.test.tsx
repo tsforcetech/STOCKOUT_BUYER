@@ -170,4 +170,19 @@ describe("cancellation preview (delivery-cancellation handoff 30 Nov)", () => {
     expect(within(dlg).getByText(/Don't transfer money for the cancelled items/)).toBeInTheDocument();
     expect(within(dlg).queryByText(/hold on your card/)).toBeNull();
   });
+
+  it("when the server's preview says the order can't be cancelled, the cancel button is blocked", async () => {
+    const posts: unknown[] = [];
+    mockFetch([
+      { method: "GET", path: `/api/v1/buyer/orders/${O1}/cancellation-preview`, respond: () => ({ body: { isEligible: false, ineligibilityCode: "ORDER_ALREADY_DISPATCHED", currency: "AED" } }) },
+      { method: "POST", path: `/api/v1/buyer/orders/${O1}/cancel`, respond: (r) => (posts.push(r.body), { body: {} }) },
+    ]);
+    at(order());
+    await userEvent.click(screen.getByRole("button", { name: "Cancel order" }));
+    const dlg = await screen.findByRole("alertdialog");
+    await within(dlg).findByRole("alert");
+    expect(within(dlg).getByRole("button", { name: "Cancel order" })).toBeDisabled();
+    expect(posts).toHaveLength(0);
+  });
 });
+
