@@ -577,6 +577,7 @@ export function ForgotPasswordForm({ Frame, back, onResetCode }: { Frame: AuthFr
         <div className="w-full space-y-6">
           <p className="text-sm text-body">If an account exists for that address, password reset instructions have been sent. The link expires in 15 minutes.</p>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground" data-testid="reset-help">
+            <li>Easiest: open the email and tap &ldquo;Reset password&rdquo;. No code to copy.</li>
             <li>It can take a few minutes. Check your Spam or Junk folder for an email from &ldquo;Stockout Security&rdquo;.</li>
             <li>Never finished signing up? Log in with your email and password to get a new verification code first.</li>
             <li>Still nothing? Contact StockOut support and we&apos;ll help you sign in.</li>
@@ -584,8 +585,8 @@ export function ForgotPasswordForm({ Frame, back, onResetCode }: { Frame: AuthFr
           <FormError message={error} />
           <div className="flex flex-col items-center gap-3">
             <Button asChild size="lg" className="w-full">
-              <Link to="/reset-password" onClick={onResetCode}>
-                I have a reset code
+              <Link to={`/reset-password?email=${encodeURIComponent(form.getValues("emailOrMobile").trim())}`} onClick={onResetCode}>
+                Enter the code from the email
               </Link>
             </Button>
             <Button variant="secondary" size="lg" className="w-full" disabled={wait > 0} loading={resending} onClick={() => void resend()}>
