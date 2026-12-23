@@ -25,12 +25,14 @@ async function setPassword() {
 describe("reset password", () => {
   it("opened from the email link: no code to copy, only the new password", async () => {
     const bodies = capture();
-    renderWithApp(routes, "/reset-password?token=dHomJl6UlMA-long_token");
+    const { router } = renderWithApp(routes, "/reset-password?token=dHomJl6UlMA-long_token");
     expect(screen.getByTestId("reset-from-link")).toHaveTextContent(/No code needed/);
+    // The token leaves the address bar but the reset still works.
+    await vi.waitFor(() => expect(router.state.location.search).not.toContain("token"));
     expect(screen.queryByLabelText(/Code from your email/)).toBeNull();
     await setPassword();
     expect(await screen.findByText(/Your password has been reset/)).toBeInTheDocument();
-    expect(bodies[0]).toMatchObject({ token: "dHomJl6UlMA-long_token", newPassword: PW });
+    expect(bodies[0]).toMatchObject({ token: "dHomJl6UlMA-long_token", newPassword: PW, emailOrMobile: null });
   });
 
   it("typed by hand: email + 6-digit OTP-style code, sent together", async () => {
@@ -38,12 +40,13 @@ describe("reset password", () => {
     renderWithApp(routes, "/reset-password?email=buyer%40stockout.test");
     expect(screen.getByLabelText(/^Email/)).toHaveValue("buyer@stockout.test");
     const code = screen.getByLabelText(/Code from your email/);
-    await userEvent.type(code, "12 34 5678");
-    expect(code).toHaveValue("123456");
+    await userEvent.type(code, "01 23 4567");
+    expect(code).toHaveValue("012345");
     expect(code).toHaveAttribute("inputmode", "numeric");
     await setPassword();
     expect(await screen.findByText(/Your password has been reset/)).toBeInTheDocument();
-    expect(bodies[0]).toMatchObject({ token: "123456", emailOrMobile: "buyer@stockout.test" });
+    // A string: the leading zero is kept.
+    expect(bodies[0]).toMatchObject({ token: "012345", emailOrMobile: "buyer@stockout.test" });
   });
 
   it("asks for all 6 digits before sending", async () => {

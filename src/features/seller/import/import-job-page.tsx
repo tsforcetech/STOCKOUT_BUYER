@@ -40,7 +40,7 @@ const STUCK_MS = 15 * 60_000;
  */
 /** Plain-language fixes for the row problems sellers meet most (server codes, CategoryListingValidator / BulkImportService). */
 const ROW_FIX: Record<string, string> = {
-  LOCATION_CITY_REQUIRED: "Add the pickup city or area (for example Al Quoz) in the City column. A city is needed whenever an emirate is given.",
+  LOCATION_CITY_REQUIRED: "Add the pickup city or area (for example Al Quoz) in the City column, or download the latest template: city is optional now.",
   MARKETPLACE_LISTING_LOCATION_INVALID: "Add the pickup city or area in the City column. Emirate and city are needed together.",
   UNIT_NOT_ALLOWED: "This category has no units set up yet, so StockOut must add them before it can be imported. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com), or choose another category.",
   CONDITION_NOT_ALLOWED: "This condition isn't allowed in this category. Use one of the category's conditions, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",

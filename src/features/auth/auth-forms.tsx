@@ -579,11 +579,15 @@ export function ForgotPasswordForm({ Frame, back, onResetCode }: { Frame: AuthFr
     <Frame title="Reset your password" subtitle={sent ? "Check your inbox" : "We'll email you a reset link"}>
       {sent ? (
         <div className="w-full space-y-6">
-          <p className="text-sm text-body">If an account exists for that address, password reset instructions have been sent. The link expires in 15 minutes.</p>
+          <p className="text-sm text-body">
+            If an account exists for that address, we&apos;ve started sending password reset instructions. Check your inbox and your Spam or Junk folder. The email has a
+            &ldquo;Reset password&rdquo; button and a 6-digit code; both expire in 15 minutes.
+          </p>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground" data-testid="reset-help">
             <li>Easiest: open the email and tap &ldquo;Reset password&rdquo;. No code to copy.</li>
             <li>It can take a few minutes. Check your Spam or Junk folder for an email from &ldquo;Stockout Security&rdquo;.</li>
-            <li>Never finished signing up? Log in with your email and password to get a new verification code first.</li>
+            <li>Never finished signing up? You&apos;ll get a verification code instead: verify your email, then sign in.</li>
+            <li>Asked more than once? Only the newest email works.</li>
             <li>Still nothing? Call or WhatsApp StockOut Support and we&apos;ll help you sign in.</li>
           </ul>
           <FormError message={error} />

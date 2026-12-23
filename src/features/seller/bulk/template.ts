@@ -26,8 +26,8 @@ export const COLUMN_HELP: ColumnHelp[] = [
   { column: "quantity", required: true, description: "Stock on hand, 0 or more. Whole numbers only for units that don't allow decimals.", example: "200" },
   { column: "unit", required: false, description: "Unit code, symbol or name offered for the category (look them up below). Leave empty to use the category's default unit.", example: "PCS" },
   { column: "condition", required: false, description: "Condition code or name offered for the category (look them up below). Some categories need one for approval.", example: "NEW" },
-  { column: "emirate", required: false, description: "Pickup emirate. Fill emirate and city together, or leave both empty (country is set to UAE).", example: "Dubai" },
-  { column: "city", required: false, description: "Pickup city or area.", example: "Jebel Ali" },
+  { column: "emirate", required: false, description: "Pickup emirate (optional; country is set to UAE).", example: "Dubai" },
+  { column: "city", required: false, description: "Pickup city or area (optional).", example: "Jebel Ali" },
   {
     column: "image_file",
     required: false,

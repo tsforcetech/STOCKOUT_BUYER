@@ -20,7 +20,7 @@ const MESSAGES: Record<string, string> = {
   MARKETPLACE_LISTING_ROW_VERSION_INVALID: "This listing changed since you opened it. Refresh and try again.",
   MARKETPLACE_LISTING_CURRENCY_INVALID: "Enter a 3-letter currency code, for example AED.",
   MARKETPLACE_LISTING_PRICE_INVALID: "The price or pricing mode is invalid. The price can't be negative.",
-  MARKETPLACE_LISTING_LOCATION_INVALID: "The server still needs a city when an emirate is given. Add the city or area (for example Al Quoz) to save this change.",
+  MARKETPLACE_LISTING_LOCATION_INVALID: "The location couldn't be saved. Check the country code (up to 10 letters, e.g. AE), emirate and city (up to 100 characters each).",
   MARKETPLACE_LISTING_CATEGORY_INVALID: "The selected category doesn't exist any more. Choose another category.",
   MARKETPLACE_LISTING_BRAND_INVALID: "The selected brand isn't valid. Choose another brand.",
   MARKETPLACE_LISTING_CONDITION_INVALID: "The selected condition isn't valid. Choose another condition.",

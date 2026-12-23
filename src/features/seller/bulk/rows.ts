@@ -10,7 +10,7 @@ export const BULK_COLUMNS = ["title", "category", "description", "price", "curre
 export type BulkColumn = (typeof BULK_COLUMNS)[number];
 export const REQUIRED_COLUMNS: readonly BulkColumn[] = ["title", "category", "price", "quantity"];
 export const MAX_BULK_ROWS = 200;
-/** All bulk locations are in the UAE; the API needs country + emirate + city together. */
+/** All bulk locations are in the UAE. Emirate and city are each optional (CL079). */
 export const BULK_COUNTRY_CODE = "AE";
 
 const ALIASES: Record<string, BulkColumn> = { image: "image_file", image_filename: "image_file", photo: "image_file", qty: "quantity", state: "emirate", emirate_state: "emirate" };
@@ -214,7 +214,7 @@ function plainNumber(input: string): string | null {
 /**
  * Mirrors the server rules for create (L1), media and initial stock (I1) so the review table predicts what will fail:
  * title 1–255, price > 0 with ≤4 decimals, 3-letter currency, category/unit/condition offered for the category,
- * quantity ≥ 0 within the unit's decimal precision, emirate + city together, image type/size per the files policy.
+ * quantity ≥ 0 within the unit's decimal precision, emirate and city each optional, image type/size per the files policy.
  */
 export function validateRow(record: BulkRecord, ctx: BulkContext): RowCheck {
   const v = record.values;
@@ -244,7 +244,6 @@ export function validateRow(record: BulkRecord, ctx: BulkContext): RowCheck {
   // Location
   const emirate = v.emirate.trim();
   const city = v.city.trim();
-  if (!!emirate !== !!city) errors.push("Fill in both emirate and city, or leave both empty.");
   if (emirate.length > L.LOCATION_STATE_MAX_LENGTH) errors.push(`Emirate must be ${L.LOCATION_STATE_MAX_LENGTH} characters or fewer.`);
   if (city.length > L.LOCATION_CITY_MAX_LENGTH) errors.push(`City must be ${L.LOCATION_CITY_MAX_LENGTH} characters or fewer.`);
 
@@ -324,7 +323,7 @@ export function validateRow(record: BulkRecord, ctx: BulkContext): RowCheck {
       conditionId: condition?.conditionId ?? null,
       gradeId: null,
       quantityUnitId: unit?.unitId ?? null,
-      location: emirate && city ? { countryCode: BULK_COUNTRY_CODE, stateOrEmirate: emirate, city } : null,
+      location: emirate || city ? { countryCode: BULK_COUNTRY_CODE, ...(emirate && { stateOrEmirate: emirate }), ...(city && { city }) } : null,
       expiresAtUtc: null,
     },
   };

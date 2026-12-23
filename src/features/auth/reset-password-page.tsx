@@ -43,9 +43,16 @@ function ResetCodeInput({ value, onChange }: { value: string; onChange: (v: stri
 }
 
 export default function ResetPasswordPage() {
-  const [params] = useSearchParams();
-  // Opened from the email's "Reset password" button: the code is in the link, so the customer never types it.
-  const linkToken = params.get("token")?.trim() || "";
+  const [params, setParams] = useSearchParams();
+  // Opened from the email's "Reset password" button: the token is in the link, so the customer never types it.
+  // Read once, then taken out of the address bar (history, screenshots, shared screens). Kept only in memory.
+  const [linkToken] = React.useState(() => params.get("token")?.trim() || "");
+  React.useEffect(() => {
+    if (!params.has("token")) return;
+    const next = new URLSearchParams(params);
+    next.delete("token");
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   const fromLink = linkToken.length > 0;
   const [done, setDone] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -72,8 +79,10 @@ export default function ResetPasswordPage() {
   const onSubmit = form.handleSubmit(async (values) => {
     setError(null);
     try {
-      const email = values.email.trim() || params.get("email");
-      await authService.resetPassword(values.token.trim(), values.newPassword, email || null);
+      // Link: { token, newPassword }. Code: six digits as a string (leading zeros kept) + the email it was sent to.
+      const email = fromLink ? null : values.email.trim() || params.get("email") || null;
+      await authService.resetPassword(values.token.trim(), values.newPassword, email);
+      form.reset({ email: "", token: "", newPassword: "", confirm: "" });
       setDone(true);
     } catch (err) {
       setError(

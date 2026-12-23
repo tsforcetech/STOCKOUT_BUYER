@@ -82,7 +82,7 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
   const submit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
-      await onSubmit(listingPayload(values, categoryId));
+      await onSubmit(listingPayload(values, categoryId, form.formState.defaultValues as Partial<ListingFormValues> | undefined));
       form.reset(values);
     } catch (error) {
       const kf = serverKeyFeatureErrors(error, values.keyFeatures);

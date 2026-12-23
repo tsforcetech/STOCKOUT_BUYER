@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PRICING_MODES, SELLER_LISTING_LIMITS as L, type CreateListingDraftRequest, type ListingVersionDto } from "@/api/types/seller-listings";
+import { PRICING_MODES, SELLER_LISTING_LIMITS as L, type CreateListingDraftRequest, type ListingVersionDto, type LocationDto } from "@/api/types/seller-listings";
 import { decimalPattern, isoToDateInput } from "./listing";
 import { keyFeatureErrors, keyFeaturesPayload } from "@/features/listings/lib/key-features";
 
@@ -112,12 +112,25 @@ export function listingFormFromVersion(v: ListingVersionDto, expiresAtUtc: strin
 }
 
 /** Full payload (PUT is a full replacement: empty optional fields are sent as null and clear the value). */
-export function listingPayload(v: ListingFormValues, categoryId: string): Required<CreateListingDraftRequest> {
-  // Send what the seller gave (emirate without city is fine). Nothing given = no location. Country defaults to UAE.
-  const location =
-    v.countryCode || v.stateOrEmirate || v.city
-      ? { countryCode: (v.countryCode || "AE").toUpperCase(), stateOrEmirate: v.stateOrEmirate, city: v.city }
-      : null;
+export function listingPayload(v: ListingFormValues, categoryId: string, original?: Partial<ListingFormValues>): Required<CreateListingDraftRequest> {
+  return { ...payloadWithoutLocation(v, categoryId), location: locationPayload(v, original) };
+}
+
+/**
+ * Location (CL079): only the parts the seller filled are sent (no AE added: the server defaults it). Nothing filled:
+ * null (create = no location, update = keep). If the saved listing had a location and the seller emptied every
+ * field, the explicit clear object is sent instead.
+ */
+export function locationPayload(v: Pick<ListingFormValues, "countryCode" | "stateOrEmirate" | "city">, original?: Partial<ListingFormValues>): LocationDto | null {
+  const country = v.countryCode.trim().toUpperCase();
+  const emirate = v.stateOrEmirate.trim();
+  const city = v.city.trim();
+  if (country || emirate || city) return { ...(country && { countryCode: country }), ...(emirate && { stateOrEmirate: emirate }), ...(city && { city }) };
+  const hadLocation = !!(original?.countryCode?.trim() || original?.stateOrEmirate?.trim() || original?.city?.trim());
+  return hadLocation ? { countryCode: "", stateOrEmirate: "", city: "" } : null;
+}
+
+function payloadWithoutLocation(v: ListingFormValues, categoryId: string): Omit<Required<CreateListingDraftRequest>, "location"> {
   return {
     categoryId,
     title: v.title.trim(),
@@ -131,7 +144,6 @@ export function listingPayload(v: ListingFormValues, categoryId: string): Requir
     conditionId: v.conditionId || null,
     gradeId: v.gradeId || null,
     quantityUnitId: v.quantityUnitId || null,
-    location,
     // Expire at the end of the chosen UTC day.
     expiresAtUtc: v.expiresAt ? `${v.expiresAt}T23:59:59Z` : null,
     // v1.4 L4. PUT is a full replacement, so current values are always sent back (never dropped).

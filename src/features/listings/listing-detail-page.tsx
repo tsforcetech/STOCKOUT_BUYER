@@ -48,7 +48,7 @@ function sortedImages(l: PublicListingDetailResponse) {
 }
 
 function placeOf(l: PublicListingDetailResponse) {
-  return [l.location.city, l.location.stateOrEmirate].filter(Boolean).join(", ");
+  return [l.location?.city, l.location?.stateOrEmirate].filter(Boolean).join(", ");
 }
 
 function unitOf(l: PublicListingDetailResponse) {
@@ -70,8 +70,8 @@ export function seoSourceOf(l: PublicListingDetailResponse): ListingSeoSource {
     quantity: l.sellableQuantity,
     unit: unitOf(l) || null,
     inStock: l.isAvailable && l.sellableQuantity > 0,
-    city: l.location.city,
-    emirate: l.location.stateOrEmirate,
+    city: l.location?.city,
+    emirate: l.location?.stateOrEmirate,
     images: sortedImages(l)
       .map((i) => assetUrl(i.cdnUrl))
       .filter((u): u is string => !!u),

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { locationPayload } from "./lib/listing-form";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -186,7 +187,10 @@ export default function SellerListingQuickPage() {
     });
   const makeCover = (id: string) => setPhotos((p) => [...p.filter((x) => x.id === id), ...p.filter((x) => x.id !== id)]);
 
-  const location = values.countryCode.trim() && values.stateOrEmirate.trim() && values.city.trim() ? `${values.city}, ${values.stateOrEmirate}` : null;
+  // Location is optional (CL079): emirate and city can each be left empty. The country is pre-filled, so the location
+  // only counts once an emirate or city is entered.
+  const hasPlace = !!(values.stateOrEmirate.trim() || values.city.trim());
+  const location = hasPlace ? [values.city.trim(), values.stateOrEmirate.trim()].filter(Boolean).join(", ") : null;
   const category = values.categoryId ? index.get(values.categoryId) : undefined;
   const canSubmitNow = photos.length > 0 && Number(values.price) > 0;
 
@@ -198,9 +202,6 @@ export default function SellerListingQuickPage() {
     if (!/^[A-Za-z]{3}$/.test(values.currency.trim())) e.currency = "Use a 3-letter code, e.g. AED.";
     if (!decimalPattern(I.QUANTITY_DECIMAL_PLACES).test(values.quantity.trim())) e.quantity = "Enter how many you have, e.g. 120.";
     if (req.data?.conditionRules.isConditionRequired && !values.conditionId) e.conditionId = "This category needs a condition.";
-    // The country is pre-filled, so the location only counts once an emirate or city is entered.
-    if ((values.stateOrEmirate.trim() || values.city.trim()) && [values.countryCode, values.stateOrEmirate, values.city].some((x) => !x.trim()))
-      e.city = "Fill in country, emirate and city together, or leave emirate and city empty.";
     return e;
   };
 
@@ -226,7 +227,7 @@ export default function SellerListingQuickPage() {
         basePrice: Number(values.price),
         conditionId: values.conditionId || null,
         quantityUnitId: values.unitId || null,
-        location: location ? { countryCode: values.countryCode.trim().toUpperCase(), stateOrEmirate: values.stateOrEmirate.trim(), city: values.city.trim() } : null,
+        location: hasPlace ? locationPayload(values) : null,
       };
       const json = JSON.stringify(body);
       if (!attempt.current || attempt.current.body !== json) attempt.current = { body: json, key: newId() };

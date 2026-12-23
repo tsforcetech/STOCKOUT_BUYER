@@ -106,7 +106,7 @@ describe("validateRow", () => {
     expect(validateRow(record({ price: "1,250.50", condition: "NEW" }), ctx()).draft?.basePrice).toBe(1250.5);
   });
 
-  it("enforces title, price, currency and location rules", () => {
+  it("enforces title, price and currency rules; location is optional", () => {
     const res = validateRow(record({ title: "x".repeat(256), price: "0", currency: "DIRHAM", emirate: "Dubai" }), ctx());
     expect(res.state).toBe("invalid");
     expect(res.errors).toEqual(
@@ -114,9 +114,10 @@ describe("validateRow", () => {
         expect.stringMatching(/255 or fewer/),
         "Price must be above 0.",
         expect.stringMatching(/3-letter code/),
-        "Fill in both emirate and city, or leave both empty.",
       ]),
     );
+    // Emirate without city is fine (CL079).
+    expect(res.errors.some((e) => /emirate|city/i.test(e))).toBe(false);
   });
 
   it("rejects bad numbers and too many price decimals", () => {

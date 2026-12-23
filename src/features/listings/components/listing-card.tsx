@@ -52,7 +52,7 @@ function specChips(item: ListingSearchCard): string[] {
  * "time ago" chip, uppercase category · location meta line, bold title, seller, price per unit.
  */
 export function ListingCard({ item }: { item: ListingSearchCard }) {
-  const place = item.location.city || item.location.stateOrEmirate;
+  const place = item.location?.city || item.location?.stateOrEmirate;
   const ago = timeAgo(item.publishedAtUtc);
   const specs = specChips(item);
   return (

@@ -27,7 +27,7 @@ export function listingSnapshot(item: ListingSearchCard): ListingSnapshot {
     imageUrl: assetUrl(item.primaryImage?.cdnUrl),
     sellerName: sellerLabel(item.seller.sellerId),
     sellerId: item.seller.sellerId,
-    place: item.location.city || item.location.stateOrEmirate || null,
+    place: item.location?.city || item.location?.stateOrEmirate || null,
   };
 }
 
@@ -44,7 +44,7 @@ export function listingSpecs(item: ListingSearchCard, max = 4): string[] {
 
 /** Horizontal listing row for the search list view: photo left, details middle, price + save right. */
 export function ListingRow({ item }: { item: ListingSearchCard }) {
-  const place = [item.location.city, item.location.stateOrEmirate].filter(Boolean).join(", ");
+  const place = [item.location?.city, item.location?.stateOrEmirate].filter(Boolean).join(", ");
   const ago = timeAgo(item.publishedAtUtc);
   const specs = listingSpecs(item);
   const href = listingPath(item.listingId, item.title, listingPlace(item.location));

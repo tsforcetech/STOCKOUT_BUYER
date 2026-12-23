@@ -396,11 +396,14 @@ export type ListingValidationErrorCode =
 // Listing CRUD (CT/Listings/ListingDtos.cs)
 // ---------------------------------------------------------------------------
 
-/** C# LocationDto. All three required when the object is sent (else 400 INVALID_DATA). */
+/**
+ * C# LocationDto (CL079, 23 Dec): every part optional. On update, omitted/null location keeps the saved one; all three
+ * as "" clears it. Emirate or city without country → server defaults AE. Read side: any part may be null/missing.
+ */
 export interface LocationDto {
-  countryCode: string;
-  stateOrEmirate: string;
-  city: string;
+  countryCode?: string | null;
+  stateOrEmirate?: string | null;
+  city?: string | null;
 }
 
 /** C# CreateListingDraftRequest. POST .../listings (requires X-Idempotency-Key). */
