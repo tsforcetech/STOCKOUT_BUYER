@@ -50,21 +50,7 @@ export const listingFormSchema = z
     });
     if (!v.deliveryEligible && !v.selfCollectionEligible)
       ctx.addIssue({ code: "custom", path: ["deliveryEligible"], message: "Offer delivery, collection or both, otherwise buyers can't order this listing." });
-    const parts = [v.countryCode, v.stateOrEmirate, v.city];
-    const filled = parts.filter(Boolean).length;
-    if (filled > 0 && filled < 3) {
-      (["countryCode", "stateOrEmirate", "city"] as const).forEach((k) => {
-        if (!v[k])
-          ctx.addIssue({
-            code: "custom",
-            path: [k],
-            message:
-              k === "city" && v.stateOrEmirate
-                ? "Add the city or area. This listing was saved with an emirate but no city, and StockOut now needs both."
-                : "Fill in country, emirate/state and city together, or leave all three empty.",
-          });
-      });
-    }
+    // Location is optional (owner, 23 Dec): emirate and city can each be left empty; whatever is given is kept.
   });
 
 export type ListingFormValues = z.infer<typeof listingFormSchema>;
@@ -127,7 +113,11 @@ export function listingFormFromVersion(v: ListingVersionDto, expiresAtUtc: strin
 
 /** Full payload (PUT is a full replacement: empty optional fields are sent as null and clear the value). */
 export function listingPayload(v: ListingFormValues, categoryId: string): Required<CreateListingDraftRequest> {
-  const location = v.countryCode && v.stateOrEmirate && v.city ? { countryCode: v.countryCode.toUpperCase(), stateOrEmirate: v.stateOrEmirate, city: v.city } : null;
+  // Send what the seller gave (emirate without city is fine). Nothing given = no location. Country defaults to UAE.
+  const location =
+    v.countryCode || v.stateOrEmirate || v.city
+      ? { countryCode: (v.countryCode || "AE").toUpperCase(), stateOrEmirate: v.stateOrEmirate, city: v.city }
+      : null;
   return {
     categoryId,
     title: v.title.trim(),
