@@ -1,3 +1,4 @@
+import { trackAddToCart } from "@/lib/analytics/events";
 import { VAT_ENABLED } from "@/lib/tax";
 import * as React from "react";
 import { FREIGHT_FEE_AED, showsFreight } from "@/lib/orders/freight";
@@ -69,6 +70,7 @@ export function useAddToCart(listing: AddToCartListing, { openCart = true }: { o
         quantity,
         maxQuantity: listing.sellableQuantity,
       });
+      trackAddToCart({ item_id: listing.listingId, item_name: listing.title, price: listing.basePrice, quantity }, listing.currency);
       if (openCart) cart.setOpen(true);
       return true;
     } catch (e) {

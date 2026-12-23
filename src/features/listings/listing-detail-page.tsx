@@ -1,3 +1,4 @@
+import { trackViewItem } from "@/lib/analytics/events";
 import { sellerLabel } from "@/lib/seller-code";
 import * as React from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -119,7 +120,8 @@ export default function ListingDetailPage() {
     if (!snapshot || recordedFor.current === snapshot.listingId) return;
     recordedFor.current = snapshot.listingId;
     recordView(snapshot);
-  }, [snapshot, recordView]);
+    if (data) trackViewItem({ item_id: data.listingId, item_name: data.title, item_category: data.categoryName ?? undefined, price: data.basePrice }, data.currency);
+  }, [snapshot, recordView, data]);
 
   if (q.isLoading) {
     return (

@@ -1,3 +1,4 @@
+import { trackSearch } from "@/lib/analytics/events";
 import { sellerCode } from "@/lib/seller-code";
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -135,6 +136,15 @@ export default function SearchPage({ landing }: { landing?: SearchLanding } = {}
     );
 
   const data = search.data;
+  // Analytics: one "search" event per search term and filters (not per page or refetch).
+  const tracked = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!data || search.isPlaceholderData || !state.q.trim() || page !== 1) return;
+    const key = JSON.stringify({ ...query, page: 1 });
+    if (tracked.current === key) return;
+    tracked.current = key;
+    trackSearch(state.q, data.items.length === 0 ? 0 : data.totalCount);
+  }, [data, search.isPlaceholderData, state.q, page, query]);
   // The search service can count documents it then hides (e.g. sellers not yet marked verified in the index);
   // never show "153 listings" above an empty first page.
   const shownTotal = data

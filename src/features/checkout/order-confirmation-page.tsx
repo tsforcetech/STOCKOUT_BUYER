@@ -1,3 +1,5 @@
+import { trackPurchase } from "@/lib/analytics/events";
+import { useEffect } from "react";
 import { showVat } from "@/lib/tax";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -54,6 +56,15 @@ export default function OrderConfirmationPage() {
   const items = o ? o.subOrders.reduce((n, s) => n + s.items.length, 0) : 0;
   // Bank transfer / cheque orders: the payment method is on every seller part (the parent order has none).
   const nonCard = o ? o.subOrders.map((s) => s.paymentMethod).find(isNonCardMethod) ?? null : null;
+  useEffect(() => {
+    if (!o) return;
+    trackPurchase({
+      orderNumber: o.orderNumber,
+      totalPayableAmount: o.totalPayableAmount,
+      currency: o.currency,
+      items: o.subOrders.flatMap((s) => s.items.map((i) => ({ item_id: i.listingId, item_name: i.titleSnapshot, price: i.unitPrice, quantity: i.quantity }))),
+    });
+  }, [o]);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-14">

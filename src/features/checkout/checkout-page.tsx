@@ -1,3 +1,4 @@
+import { trackBeginCheckout } from "@/lib/analytics/events";
 import { showVat, VAT_ENABLED } from "@/lib/tax";
 import { cartSellerName } from "@/lib/seller-code";
 import * as React from "react";
@@ -650,6 +651,7 @@ function ChangedNotice({ onReload }: { onReload: () => void }) {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  React.useEffect(() => trackBeginCheckout(), []);
   const q = useServerCart();
   const queryClient = useQueryClient();
   // The rowVersion the buyer is reviewing. If a refetch brings a different one, the cart changed elsewhere.
