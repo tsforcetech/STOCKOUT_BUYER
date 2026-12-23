@@ -40,11 +40,11 @@ export const payoutUi = (s: SellerStripeStatusResponse) =>
 export const STRIPE_DENIED = new Set(["MARKETPLACE_SELLER_ACCESS_DENIED", "UNAUTHORIZED_SELLER_ACCESS"]);
 
 const MESSAGES: Record<string, string> = {
-  INVALID_REDIRECT_ORIGIN: "Payout setup can't start from this website yet: StockOut's payment service doesn't accept this site's address as a return page. Please contact StockOut support.",
-  INVALID_REDIRECT_URL: "Payout setup can't start because the return address was refused. Please contact StockOut support.",
-  INVALID_REDIRECT_PATH: "Payout setup can't start because the return address was refused. Please contact StockOut support.",
-  MISSING_DEFAULT_REDIRECT_URL: "Payout setup isn't configured yet. Please contact StockOut support.",
-  INVALID_SERVER_REDIRECT_CONFIG: "Payout setup isn't configured yet. Please contact StockOut support.",
+  INVALID_REDIRECT_ORIGIN: "Payout setup can't start from this website yet: StockOut's payment service doesn't accept this site's address as a return page. Please contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
+  INVALID_REDIRECT_URL: "Payout setup can't start because the return address was refused. Please contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
+  INVALID_REDIRECT_PATH: "Payout setup can't start because the return address was refused. Please contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
+  MISSING_DEFAULT_REDIRECT_URL: "Payout setup isn't configured yet. Please contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
+  INVALID_SERVER_REDIRECT_CONFIG: "Payout setup isn't configured yet. Please contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   SELLER_NOT_ELIGIBLE_FOR_ONBOARDING: "Your seller account must be verified and active before you can set up payouts.",
   SELLER_NOT_VERIFIED: "Your seller account must be verified and active before you can set up payouts.",
   MARKETPLACE_SELLER_ACCESS_DENIED: "Only the owner or an admin of this seller account can manage its payout account.",
@@ -58,7 +58,7 @@ const MESSAGES: Record<string, string> = {
   STRIPE_PROVIDER_CONFIGURATION_UNAPPROVED: "Payout setup isn't open yet: StockOut is finishing its payment set-up with Stripe. Please try again later.",
   SANDBOX_PRODUCTION_ENVIRONMENT_PROHIBITED: "Payout setup isn't open yet: StockOut is finishing its payment set-up with Stripe. Please try again later.",
   CONCURRENT_ONBOARDING_IN_PROGRESS: "Payout setup is already starting in another window. Wait a moment, then try again.",
-  SELLER_STRIPE_ACCOUNT_CLOSED: "Your Stripe payout account was closed. Contact StockOut support at info@stockoutme.com to restore payouts.",
+  SELLER_STRIPE_ACCOUNT_CLOSED: "Your Stripe payout account was closed. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) to restore payouts.",
   // Accounts v2 (handoff 19 Nov §3): Stripe needs the organisation's business contact email; StockOut never invents one.
   SELLER_CONTACT_EMAIL_MISSING: "Add a business contact email to your business profile first. Stripe needs it to create your payout account.",
 };

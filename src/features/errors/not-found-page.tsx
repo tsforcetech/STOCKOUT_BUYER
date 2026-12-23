@@ -20,6 +20,9 @@ export default function NotFoundPage() {
         <Button asChild variant="secondary" className="rounded-full">
           <Link to="/categories">Browse categories</Link>
         </Button>
+        <Button asChild variant="secondary" className="rounded-full">
+          <Link to="/contact">Contact us</Link>
+        </Button>
       </div>
     </div>
   );

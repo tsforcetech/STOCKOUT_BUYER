@@ -28,7 +28,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_ROW_VERSION: "This order changed. We've reloaded it; check it and try again.",
   SUB_ORDER_CONCURRENCY_CONFLICT: "This order changed. We've reloaded it; check it and try again.",
   SUB_ORDER_ACCESS_DENIED: "This order belongs to another business.",
-  SUB_ORDER_NOT_ELIGIBLE_FOR_CANCELLATION: "This order can't be cancelled any more. Contact StockOut support.",
+  SUB_ORDER_NOT_ELIGIBLE_FOR_CANCELLATION: "This order can't be cancelled any more. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
 };
 const message = (e: unknown) => (isApiError(e) && e.code && MESSAGES[e.code]) || getErrorMessage(e);
 

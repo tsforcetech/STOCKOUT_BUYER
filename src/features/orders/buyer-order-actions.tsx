@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SupportLinks } from "@/components/common/support-contact";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { InfoIcon, MapPinIcon, PencilSimpleIcon, XCircleIcon } from "@phosphor-icons/react";
@@ -51,24 +52,24 @@ const MESSAGES: Record<string, string> = {
   SUB_ORDER_ALREADY_DISPATCHED: "Your order is already on its way, so the address can't be changed.",
   AMENDMENT_CUTOFF_DEADLINE_EXCEEDED: "It's too late to change the address: delivery is already being prepared.",
   DISPATCH_REFERENCE_CHANGED: "The delivery plan just changed. We've reloaded the order; try again.",
-  AMENDMENT_DISPATCH_REFERENCE_UNAVAILABLE: "Address changes aren't available for this order yet. Contact StockOut support to change it.",
+  AMENDMENT_DISPATCH_REFERENCE_UNAVAILABLE: "Address changes aren't available for this order yet. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) to change it.",
   DELIVERY_AMENDMENT_NOT_APPLICABLE: "This order has no delivery address to change.",
   BUYER_ADDRESS_ORGANIZATION_MISMATCH: "Choose an address that belongs to the company that placed this order.",
   BUYER_ADDRESS_ACCESS_DENIED: "Choose one of your own saved addresses.",
   BUYER_ADDRESS_NOT_FOUND: "That address no longer exists. Pick another one.",
   ADDRESS_SERVICE_UNAVAILABLE: "We can't check addresses right now. Try again in a few minutes.",
-  MIGRATION_024_INCOMPLETE: "Address changes aren't available yet. Contact StockOut support to change it.",
+  MIGRATION_024_INCOMPLETE: "Address changes aren't available yet. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) to change it.",
 };
 /** The blocked reason comes as "CODE: text" inside the message: give the buyer the plain version. */
 function actionMessage(e: unknown): string {
   if (!isApiError(e)) return getErrorMessage(e);
   if (e.code && MESSAGES[e.code] && e.code !== "CANCELLATION_BLOCKED") return MESSAGES[e.code];
   const m = e.message ?? "";
-  if (/DISPATCHED|IN_TRANSIT/i.test(m)) return "Part of this order is already on its way, so it can't be cancelled here. Contact StockOut support.";
+  if (/DISPATCHED|IN_TRANSIT/i.test(m)) return "Part of this order is already on its way, so it can't be cancelled here. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).";
   if (/ALREADY_CANCELLED|ALREADY_TERMINAL/i.test(m)) return "This is already cancelled.";
   if (/ORDER_COMPLETED/i.test(m)) return "This order is completed and can't be cancelled.";
   if (e.code && MESSAGES[e.code]) return MESSAGES[e.code];
-  if (/^(CUTOFF|AMENDMENT|DELIVERY_ADDRESS)/i.test(e.code ?? "")) return "Address changes aren't available for this order right now. Contact StockOut support to change it.";
+  if (/^(CUTOFF|AMENDMENT|DELIVERY_ADDRESS)/i.test(e.code ?? "")) return "Address changes aren't available for this order right now. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) to change it.";
   return getErrorMessage(e);
 }
 const needsReload = (e: unknown) => isApiError(e) && (e.status === 409 || e.code === "INVALID_ROW_VERSION" || e.code === "MISSING_IF_MATCH");
@@ -191,6 +192,10 @@ function CancelDialog({ open, onOpenChange, title, description, confirmLabel, ru
         <FormField label={other ? "Your reason" : "Anything else? (optional)"} htmlFor="cancel-remarks" required={other}>
           <Textarea rows={2} maxLength={500} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
         </FormField>
+        <div className="rounded-lg bg-surface-muted p-3 text-xs text-muted-foreground" data-testid="cancel-support">
+          Already paid, or not sure? Talk to StockOut Support before you cancel.
+          <SupportLinks topic="Help cancelling my StockOut order" className="mt-1.5 text-xs" />
+        </div>
       </div>
     </ConfirmDialog>
   );

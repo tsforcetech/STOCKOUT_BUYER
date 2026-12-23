@@ -46,7 +46,7 @@ export function CancellationBreakdown({ preview, viewer, loading = false }: { pr
   if (!preview.isEligible)
     return (
       <p role="alert" className="rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-        {(preview.ineligibilityCode && INELIGIBLE_TEXT[preview.ineligibilityCode]) || "This can't be cancelled here. Contact StockOut support."}
+        {(preview.ineligibilityCode && INELIGIBLE_TEXT[preview.ineligibilityCode]) || "This can't be cancelled here. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com)."}
       </p>
     );
   if (isManualReview(preview))

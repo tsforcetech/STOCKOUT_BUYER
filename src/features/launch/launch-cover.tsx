@@ -11,6 +11,7 @@ import {
 import { Logo } from "@/components/common/logo";
 import { homeHeroUrl } from "@/assets/brand";
 import { CONTACT_EMAIL } from "@/lib/launch";
+import { SUPPORT_PHONE, SUPPORT_TEL_URL, supportWhatsAppUrl } from "@/lib/support";
 import { useSeo } from "@/lib/seo/use-seo";
 
 const WORDS = [
@@ -362,6 +363,10 @@ export function LaunchCover({ onExplore }: { onExplore: () => void }) {
               className="text-white/80 underline decoration-white/30 underline-offset-4 hover:decoration-action"
             >
               {CONTACT_EMAIL}
+            </a>{" "}
+            ·{" "}
+            <a href={supportWhatsAppUrl()} target="_blank" rel="noopener noreferrer" className="text-white/80 underline decoration-white/30 underline-offset-4 hover:decoration-action">
+              WhatsApp {SUPPORT_PHONE}
             </a>
           </p>
         </section>
@@ -394,9 +399,14 @@ export function LaunchCover({ onExplore }: { onExplore: () => void }) {
 
       <footer className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-white/40 sm:flex-row sm:px-8">
         <p>© {new Date().getFullYear()} StockOut. All rights reserved.</p>
-        <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-white">
-          {CONTACT_EMAIL}
-        </a>
+        <span className="flex gap-4">
+          <a href={SUPPORT_TEL_URL} className="hover:text-white">
+            {SUPPORT_PHONE}
+          </a>
+          <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-white">
+            {CONTACT_EMAIL}
+          </a>
+        </span>
       </footer>
     </div>
   );

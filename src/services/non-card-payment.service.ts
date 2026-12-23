@@ -33,7 +33,7 @@ export const NON_CARD_MESSAGES: Record<string, string> = {
   INVALID_CLAIMED_AMOUNT: "Enter the amount you paid.",
   CURRENCY_MISMATCH: "Payments are only taken in AED.",
   PAYMENT_ALREADY_CLEARED: "This payment has already been confirmed. There's nothing more to send.",
-  OBLIGATION_NOT_ELIGIBLE_FOR_EVIDENCE: "This payment can't take proof any more (it expired, was returned or was rejected). Contact StockOut support.",
+  OBLIGATION_NOT_ELIGIBLE_FOR_EVIDENCE: "This payment can't take proof any more (it expired, was returned or was rejected). Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   PAYMENT_OBLIGATION_NOT_FOUND: "We couldn't find the payment for this order.",
   IDEMPOTENCY_CONFLICT: "This request changed while it was being sent. Reload and check before trying again.",
   ORDER_PLACEMENT_IDEMPOTENCY_CONFLICT: "This order request changed while it was being sent. Check My orders before trying again.",

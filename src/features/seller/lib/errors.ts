@@ -9,7 +9,7 @@ const MESSAGES: Record<string, string> = {
   // access (§1.2, D14)
   UNAUTHORIZED: "Your session has expired. Please sign in again.",
   MARKETPLACE_SELLER_ACCESS_DENIED:
-    "Only the owner of an active seller account can manage listings. If your seller account is suspended, contact support.",
+    "Only the owner of an active seller account can manage listings. If your seller account is suspended, contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   MARKETPLACE_SELLER_NOT_AUTHORIZED: "This seller account can't perform that action right now. Only the owner of an active seller account can manage listings.",
   MARKETPLACE_LISTING_ACCESS_DENIED: "This listing belongs to a different seller account.",
   MARKETPLACE_LISTING_DEPENDENCY_UNAVAILABLE: "A service the listing depends on is unavailable. Please try again shortly.",
@@ -44,7 +44,7 @@ const MESSAGES: Record<string, string> = {
   MARKETPLACE_LISTING_INSPECTION_NOT_PASSED: "This listing needs a passed inspection before it can go live.",
   MARKETPLACE_LISTING_NOT_PUBLISHED: "Only live (published) listings can be paused.",
   MARKETPLACE_LISTING_RESERVATION_ACTIVE: "This listing has active buyer reservations and can't be archived yet.",
-  MARKETPLACE_SELLER_RESUME_BLOCKED: "This listing was suspended by the marketplace team, so you can't resume it. Contact support.",
+  MARKETPLACE_SELLER_RESUME_BLOCKED: "This listing was suspended by the marketplace team, so you can't resume it. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   MARKETPLACE_INVENTORY_UNIT_CHANGE_BLOCKED: "You can't change the unit while the listing has stock. Set stock to 0 first.",
   MARKETPLACE_LISTING_INTERNAL_ERROR: "The listing service hit an error. Please try again later.",
   MARKETPLACE_LISTING_BAD_REQUEST: "The request was rejected. Check the values and try again.",
@@ -99,7 +99,7 @@ const ACCOUNT_MESSAGES: Record<string, string> = {
   MARKETPLACE_SELLER_VERSION_CONFLICT: "Your business details changed since you opened them. We reloaded them — review and try again.",
   MARKETPLACE_SELLER_TRANSITION_INVALID: "That isn't possible in the account's current state (for example it's already submitted or verified).",
   INVALID_ROW_VERSION: "Your business details changed since you opened them. Reload and try again.",
-  MARKETPLACE_SELLER_CONFLICT: "This company is already being set up as a seller (perhaps in another tab). Reload the page; if it still fails, contact info@stockoutme.com.",
+  MARKETPLACE_SELLER_CONFLICT: "This company is already being set up as a seller (perhaps in another tab). Reload the page; if it still fails, contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   DUPLICATE_TRADE_LICENSE: "A company with this trade licence number and issuing authority is already registered on StockOut. If it's your company, ask its account owner to add you.",
   SELLER_IBAN_INVALID: "Enter a valid UAE IBAN: AE followed by 21 characters (23 in total).",
   SELLER_TRN_INVALID: "Enter the 15-digit Tax Registration Number (TRN).",
@@ -125,7 +125,7 @@ const ACCOUNT_MESSAGES: Record<string, string> = {
   MARKETPLACE_CORRECTION_DECLINE_REASON_REQUIRED: "Tell us why you're declining.",
   MARKETPLACE_CORRECTION_DECISION_INVALID: "Choose accept or decline.",
   MARKETPLACE_CORRECTION_SELF_DECISION_FORBIDDEN: "The person who proposed these changes can't also decide on them.",
-  MARKETPLACE_CORRECTION_BASE_VERSION_NOT_CURRENT: "Your listing changed after this proposal was made, so it no longer applies. Contact support if you need it re-issued.",
+  MARKETPLACE_CORRECTION_BASE_VERSION_NOT_CURRENT: "Your listing changed after this proposal was made, so it no longer applies. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if you need it re-issued.",
   MARKETPLACE_DISPUTE_ALREADY_EXISTS: "This inspection already has a dispute. Open it from the listing's disputes.",
   MARKETPLACE_DISPUTE_EVIDENCE_REQUIRED: "Add at least one supporting file (PDF or photo).",
   MARKETPLACE_DISPUTE_EVIDENCE_INVALID: "One of the files can't be used as evidence. Upload it again and wait for it to finish.",
@@ -134,7 +134,7 @@ const ACCOUNT_MESSAGES: Record<string, string> = {
   MARKETPLACE_DISPUTE_NOT_FOUND: "This dispute wasn't found.",
   MARKETPLACE_DISPUTE_ACCESS_DENIED: "You can't open a dispute for another seller's listing.",
   MARKETPLACE_LISTING_INSPECTION_NOT_PASSED: "This listing needs a passed inspection from the last 30 days before it can go live.",
-  MARKETPLACE_CORRECTION_STATE_MISMATCH: "This proposal no longer matches the listing. Contact support.",
+  MARKETPLACE_CORRECTION_STATE_MISMATCH: "This proposal no longer matches the listing. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
 };
 
 export function errorCode(error: unknown): string | undefined {
@@ -173,7 +173,7 @@ export function sellerAccountErrorMessage(error: unknown, conflict = "This recor
       if (error.hasFieldErrors) return "Some fields are missing or invalid. Check the form and try again.";
       // Show whatever reason the server gave; user-organization often sends only a generic title.
       const reason = error.message && !/^(validation|bad request|error)$/i.test(error.message.trim()) ? error.message : null;
-      return reason ? `The server rejected this: ${reason}` : "The server rejected this request without saying why. Check the details and try again, or contact support if it keeps happening.";
+      return reason ? `The server rejected this: ${reason}` : "The server rejected this request without saying why. Check the details and try again, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if it keeps happening.";
     }
     case 403:
       return "Only the owner of an active seller account can do this.";

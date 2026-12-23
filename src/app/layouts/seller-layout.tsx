@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SupportLinks } from "@/components/common/support-contact";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -467,6 +468,10 @@ export function SellerLayout() {
         >
           <SellerSwitcher />
           <SellerNav onNavigate={() => setOpen(false)} />
+          <div className="border-t border-border px-5 py-4" data-testid="seller-support">
+            <p className="text-xs font-semibold text-foreground">Need help? StockOut Support</p>
+            <SupportLinks topic="Seller help on StockOut" className="mt-2 flex-col items-start gap-y-2 text-xs" />
+          </div>
 
         </aside>
         <main

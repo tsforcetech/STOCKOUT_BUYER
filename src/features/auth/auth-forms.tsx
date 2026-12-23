@@ -1,4 +1,5 @@
 import * as React from "react";
+import { AuthSupport } from "@/components/common/support-contact";
 import { Link } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -175,6 +176,7 @@ export function LoginForm({
             Create an account
           </SwitchLink>
         </p>
+        <AuthSupport topic="Help signing in to StockOut" />
       </form>
     </Frame>
   );
@@ -242,6 +244,7 @@ function MfaStep({ Frame, challenge: initial, onBack, onDone }: { Frame: AuthFra
             {cooldown > 0 ? `Resend in ${cooldown}s` : resending ? "Sending…" : "Resend code"}
           </button>
         </div>
+        <AuthSupport topic="My StockOut sign-in code isn't arriving" />
       </form>
     </Frame>
   );
@@ -526,6 +529,7 @@ function VerifyStep({
             </button>
           )}
         </div>
+        <AuthSupport topic="My StockOut verification code isn't arriving" />
       </form>
     </Frame>
   );
@@ -580,9 +584,10 @@ export function ForgotPasswordForm({ Frame, back, onResetCode }: { Frame: AuthFr
             <li>Easiest: open the email and tap &ldquo;Reset password&rdquo;. No code to copy.</li>
             <li>It can take a few minutes. Check your Spam or Junk folder for an email from &ldquo;Stockout Security&rdquo;.</li>
             <li>Never finished signing up? Log in with your email and password to get a new verification code first.</li>
-            <li>Still nothing? Contact StockOut support and we&apos;ll help you sign in.</li>
+            <li>Still nothing? Call or WhatsApp StockOut Support and we&apos;ll help you sign in.</li>
           </ul>
           <FormError message={error} />
+          <AuthSupport topic="My StockOut password reset email isn't arriving" />
           <div className="flex flex-col items-center gap-3">
             <Button asChild size="lg" className="w-full">
               <Link to={`/reset-password?email=${encodeURIComponent(form.getValues("emailOrMobile").trim())}`} onClick={onResetCode}>
@@ -606,6 +611,7 @@ export function ForgotPasswordForm({ Frame, back, onResetCode }: { Frame: AuthFr
           <Button type="submit" size="lg" className="w-full" loading={form.formState.isSubmitting}>
             Send reset instructions
           </Button>
+          <AuthSupport topic="Help resetting my StockOut password" />
           <p className="text-center text-sm">
             <SwitchLink link={back} className="text-muted-foreground hover:text-foreground">
               Back to log in

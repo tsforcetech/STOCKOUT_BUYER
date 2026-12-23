@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SupportHelp } from "@/components/common/support-contact";
 import { Link, useSearchParams } from "react-router";
 import { useForm, useWatch, type FieldValues, type Path, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -48,6 +49,7 @@ export default function SellerVerifyPage() {
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
         <VerifyContent />
+        <SupportHelp className="mt-8" title="Stuck on verification?" message="Contact StockOut Support for help with your trade licence, documents or company details." topic="Help with StockOut seller verification" />
       </main>
     </div>
   );

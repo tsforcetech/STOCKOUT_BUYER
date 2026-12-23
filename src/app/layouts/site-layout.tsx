@@ -7,6 +7,7 @@ import { SiteFooter } from "./site-footer";
 import { MergePrompt } from "@/features/cart/merge-prompt";
 import { CartDrawer } from "@/features/cart/cart-drawer";
 import { MobileTabBar } from "./mobile-tab-bar";
+import { SupportWhatsAppButton } from "@/components/common/support-contact";
 import { AuthDialogProvider } from "@/features/auth/auth-dialog";
 import { RfqProvider } from "@/features/rfq/rfq-dialog";
 import { LaunchCover } from "@/features/launch/launch-cover";
@@ -49,6 +50,7 @@ export function SiteLayout() {
           <CartDrawer />
           <MergePrompt />
           <MobileTabBar />
+          <SupportWhatsAppButton pathname={location.pathname} />
         </div>
       </RfqProvider>
     </AuthDialogProvider>

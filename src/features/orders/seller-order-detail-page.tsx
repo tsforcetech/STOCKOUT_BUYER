@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router";
+import { SupportHelp } from "@/components/common/support-contact";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { isApiError } from "@/lib/api/errors";
@@ -55,6 +56,14 @@ export default function SellerOrderDetailPage() {
             {ORDER_API.sellerFulfilmentActions && <SellerEvidenceAndClaims sellerId={seller.sellerId} subOrderId={q.data.subOrderId} />}
             {ORDER_API.sustainabilityReports && <SellerSubOrderImpact sellerId={seller.sellerId} subOrderId={q.data.subOrderId} />}
           </SellerSubOrderDetail>
+        )}
+        {q.data && (
+          <SupportHelp
+            className="mt-6"
+            title="Need help with this order?"
+            message="Questions about accepting, dispatch, invoices or payouts? Contact StockOut Support and quote the order number."
+            topic={`Seller help with StockOut order ${q.data.subOrderNumber}`}
+          />
         )}
       </div>
     </div>

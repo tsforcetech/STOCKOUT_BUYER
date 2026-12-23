@@ -21,12 +21,12 @@ export function useBuyerEligibility(organizationId?: string | null) {
 
 export const DENIED: Record<string, string> = {
   // The owner was registered with the view-only "Staff" role (backend defect, migration 044 fixes new companies only).
-  ORGANIZATION_MEMBERSHIP_UNAUTHORIZED: "Your account is set up with a view-only role in your company, so it can't place orders yet. This is a setup issue on StockOut's side, not something you need to verify. Contact StockOut support to have buying turned on.",
-  SUSPENDED: "Your account is suspended, so buying is turned off. Contact StockOut support.",
-  LOCKED: "Your account is locked, so buying is turned off. Reset your password or contact support.",
-  DISABLED: "Your account is disabled, so buying is turned off. Contact StockOut support.",
+  ORGANIZATION_MEMBERSHIP_UNAUTHORIZED: "Your account is set up with a view-only role in your company, so it can't place orders yet. This is a setup issue on StockOut's side, not something you need to verify. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) to have buying turned on.",
+  SUSPENDED: "Your account is suspended, so buying is turned off. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
+  LOCKED: "Your account is locked, so buying is turned off. Reset your password or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
+  DISABLED: "Your account is disabled, so buying is turned off. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   PENDING_VERIFICATION: "Verify your email address to buy on StockOut.",
-  NOT_FOUND: "We couldn't find your account details. Sign out and in again, or contact support.",
+  NOT_FOUND: "We couldn't find your account details. Sign out and in again, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   UNAVAILABLE: "We couldn't confirm your buying access right now. Please try again later.",
   // BE-12: the public check now also answers for the company (same rules as checkout).
   BUYER_ORGANIZATION_REQUIRED: "You buy as a business. Choose the company you're buying for at checkout.",

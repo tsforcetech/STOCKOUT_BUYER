@@ -1,4 +1,5 @@
 import { trackBeginCheckout } from "@/lib/analytics/events";
+import { SupportLinks } from "@/components/common/support-contact";
 import { showVat, VAT_ENABLED } from "@/lib/tax";
 import { cartSellerName } from "@/lib/seller-code";
 import * as React from "react";
@@ -129,7 +130,7 @@ function BuyerSection({ readiness, cart, onCartChanged, onRetry }: { readiness: 
               : elig.error
                 ? DENIED.UNAVAILABLE
                 : // Known statuses get shopper wording; backend reasons can be internal (e.g. service configuration).
-                  (DENIED[(e?.verificationStatus ?? "").toUpperCase()] ?? "Your account can't buy right now. Contact StockOut support.")}
+                  (DENIED[(e?.verificationStatus ?? "").toUpperCase()] ?? "Your account can't buy right now. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).")}
           </span>
           {buyerBlocker?.code === "BUYER_ELIGIBILITY_UNAVAILABLE" && (
             <button type="button" className="ml-auto shrink-0 font-medium underline underline-offset-4" onClick={onRetry}>
@@ -632,6 +633,10 @@ export function OrderSummary({
           {ORDER_API.paymentPreAuth ? PLACE_ORDER_NOTE_PREAUTH : PLACE_ORDER_NOTE}
         </p>
       )}
+      <div className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground" data-testid="checkout-support">
+        Questions about payment or delivery? StockOut Support:
+        <SupportLinks topic="Help with my StockOut checkout" className="mt-1.5 text-xs" />
+      </div>
     </aside>
   );
 }
@@ -839,7 +844,7 @@ export function VehiclePicker({ options, selectedId, currency, onSelect }: { opt
       <legend className="text-sm font-semibold text-foreground">Choose a delivery vehicle</legend>
       {!anyEligible && (
         <p role="alert" className="mt-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
-          None of these vehicles has been confirmed as big enough for your items yet. Contact StockOut support to arrange delivery.
+          None of these vehicles has been confirmed as big enough for your items yet. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) to arrange delivery.
         </p>
       )}
       <div className="mt-2 grid gap-2 sm:grid-cols-3">

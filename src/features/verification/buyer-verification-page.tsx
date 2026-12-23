@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SupportHelp } from "@/components/common/support-contact";
 import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircleIcon, ClockIcon, FileArrowUpIcon, IdentificationCardIcon, ProhibitIcon, ShieldCheckIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
@@ -216,12 +217,12 @@ function StatusCard({ phase, p, canPurchase, eligibilityLoaded }: { phase: Phase
         p?.isVerificationReused && canPurchase ? "Verified via your seller account" : "Verified",
         <>
           {p?.isVerificationReused ? "Your seller account on StockOut is already verified, so you don't need to verify again as a buyer. " : `Verified ${formatDate(p?.verifiedAtUtc)}. `}
-          {eligibilityLoaded ? (canPurchase ? "Your account can purchase." : "Purchasing is currently unavailable for your account. Contact StockOut support if this is unexpected.") : null}
+          {eligibilityLoaded ? (canPurchase ? "Your account can purchase." : "Purchasing is currently unavailable for your account. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if this is unexpected.") : null}
           {expired && <span className="mt-1 block">Your ID expired on {formatDate(p?.documentExpiresAtUtc)}. You stay verified for now, but please keep your ID up to date; StockOut may ask you to verify again.</span>}
         </>,
       );
     case "suspended":
-      return card("danger", ProhibitIcon, "Purchasing is disabled", <>Your buyer account is suspended{p?.suspensionReason ? `: ${p.suspensionReason}` : "."} Contact StockOut support at info@stockoutme.com.</>);
+      return card("danger", ProhibitIcon, "Purchasing is disabled", <>Your buyer account is suspended{p?.suspensionReason ? `: ${p.suspensionReason}` : "."} Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).</>);
   }
 }
 
@@ -233,7 +234,7 @@ function reviewTarget(p: BuyerProfileDto | null): string {
   const status = p?.reviewSlaStatus;
   if (status === "OVERDUE" || p?.isOverdue) return "Our review is taking longer than our 2-business-day target. We'll finish it as soon as possible.";
   if (status === "CALENDAR_COVERAGE_MISSING" || (!p?.reviewDeadlineUtc && status !== "NOT_APPLICABLE"))
-    return "We aim to review within 2 UAE business days. If it takes longer, contact info@stockoutme.com.";
+    return "We aim to review within 2 UAE business days. If it takes longer, contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).";
   if (p?.reviewDeadlineUtc) return `We aim to finish by ${formatDateTime(p.reviewDeadlineUtc)} (2 UAE business days).`;
   return "We aim to review within 2 UAE business days.";
 }
@@ -662,8 +663,9 @@ function SubmitStep({ p, documents }: { p: BuyerProfileDto; documents: BuyerDocu
       </Button>
       {!ready && <p className="mt-2 text-xs text-muted-foreground">Upload your ID first.</p>}
       <p className="mt-3 text-xs text-muted-foreground">
-        Questions? See our <Link to="/legal" className="underline underline-offset-4">policies</Link> or email info@stockoutme.com.
+        Questions? See our <Link to="/legal" className="underline underline-offset-4">policies</Link>.
       </p>
+      <SupportHelp className="mt-3" title="Stuck on verification?" message="Contact StockOut Support for help with documents or your company details." topic="Help with StockOut buyer verification" />
     </StepShell>
   );
 }

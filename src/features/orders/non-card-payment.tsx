@@ -134,7 +134,7 @@ function PaymentBody({ p, gate = "open" }: { p: BuyerPaymentStatusDto; gate?: Pa
             </>
           ) : gate === "cancelled" ? (
             <>
-              <span className="font-medium">Order cancelled — do not transfer payment.</span> If you already sent money, contact StockOut support with reference{" "}
+              <span className="font-medium">Order cancelled — do not transfer payment.</span> If you already sent money, contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) with reference{" "}
               <span className="font-mono">{p.paymentReference}</span> and Finance will review it.
             </>
           ) : (

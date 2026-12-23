@@ -99,6 +99,6 @@ export const ABOUT_SECTIONS: Array<{ heading: string; body: string }> = [
   },
   {
     heading: "Contact StockOut",
-    body: "StockOut is based in Dubai, United Arab Emirates. Email info@stockoutme.com, or find us on LinkedIn and Instagram as StockOut.",
+    body: "StockOut is based in Dubai, United Arab Emirates. Call or WhatsApp StockOut Support on +971 50 285 7003, email info@stockoutme.com, or find us on LinkedIn and Instagram as StockOut.",
   },
 ];

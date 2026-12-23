@@ -25,7 +25,7 @@ const MESSAGES: Record<string, string> = {
   BUYER_REVERIFICATION_ALREADY_ACTIVE: "Re-verification has already started. Upload your new ID below.",
   REVERIFICATION_REASON_REQUIRED: "Tell us why you're verifying again.",
   ACCOUNT_HOLDER_REVERIFICATION_UNAUTHORIZED: "Only the registered account holder can start re-verification.",
-  BUYER_SUSPENDED: "Your buyer account is suspended. Contact StockOut support.",
+  BUYER_SUSPENDED: "Your buyer account is suspended. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   FRESH_DOCUMENT_REQUIRED: "Upload a new ID. Your earlier one is kept for your records but can't be used again.",
   BUYER_REVERIFICATION_SUBMISSION_REQUIRED: "Please submit a new ID to verify again.",
   DOCUMENT_EXPIRED: "This ID has expired. Use a valid ID.",

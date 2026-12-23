@@ -52,7 +52,7 @@ describe("Porter vehicle choice (pricing handoff v1.1/v1.2)", () => {
 
   it("says so when no vehicle is confirmed big enough", () => {
     renderWithApp([{ path: "/", element: <VehiclePicker options={[opt("Car", 2, 43, false)]} selectedId={null} currency="AED" onSelect={() => {}} /> }], "/");
-    expect(screen.getByRole("alert")).toHaveTextContent(/Contact StockOut support/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Contact StockOut Support/);
   });
 
   it("a zero customerDeliveryCharge (field present, no quote) falls back to fee + VAT", () => {

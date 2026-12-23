@@ -111,7 +111,7 @@ export default function PayoutSettingsPage() {
               )}
               {s.onboardingStatus === "RESTRICTED" && (
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Can't resolve it on Stripe? Contact StockOut support at info@stockoutme.com.
+                  Can't resolve it on Stripe? Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).
                 </p>
               )}
               {sync.message && !sync.error && <p className="mt-3 text-xs text-muted-foreground">{sync.message}</p>}
@@ -135,7 +135,7 @@ export default function PayoutSettingsPage() {
               <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 Connecting your account doesn't move any money. Online ordering and payouts open at launch; until then StockOut doesn't charge buyers or pay out. Your bank details stay with Stripe. Need
-                help? <Link to="/legal" className="underline underline-offset-4">Policies</Link> · info@stockoutme.com
+                help? <Link to="/legal" className="underline underline-offset-4">Policies</Link> · StockOut Support +971 50 285 7003 (call or WhatsApp) · info@stockoutme.com
               </span>
             </p>
           </>
@@ -154,7 +154,7 @@ function summary(s: SellerStripeStatusResponse): string {
     case "PENDING_VERIFICATION":
       return "Stripe is reviewing the details you submitted. This usually takes a few minutes, sometimes a few days.";
     case "RESTRICTED":
-      return "Stripe has restricted payouts on this account. Update the details Stripe asks for below, or contact StockOut support.";
+      return "Stripe has restricted payouts on this account. Update the details Stripe asks for below, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).";
     case "COMPLETED":
       return isPayoutReady(s)
         ? s.externalPayoutReady

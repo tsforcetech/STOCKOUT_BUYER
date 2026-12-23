@@ -50,7 +50,7 @@ function SuspendedNotice() {
   const { check, checking } = useRecheckWhileSuspended(true);
   return (
     <Notice tone="warning" title="Your seller account is suspended">
-      The marketplace team suspended this account, so listings can't be viewed or changed and they are hidden from buyers. Contact StockOut support for
+      The marketplace team suspended this account, so listings can't be viewed or changed and they are hidden from buyers. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) for
       details. This page unlocks automatically once the account is reinstated.
       <div className="mt-2">
         <Button size="sm" variant="secondary" loading={checking} onClick={() => void check()}>

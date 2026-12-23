@@ -29,15 +29,15 @@ export const BLOCKER_TEXT: Record<string, string> = {
   FREIGHT_QUOTE_INVALID: "We couldn't get a delivery price for this order. Please try again in a moment.",
   FREIGHT_COLLECTION_ADDRESS_MISSING: "One seller hasn't set a pickup address yet, so delivery can't be priced. Remove their items or try again later.",
   FREIGHT_DELIVERY_ADDRESS_MISSING: "Your delivery address is incomplete. Edit it under Delivery (street, area, emirate and map pin).",
-  FREIGHT_SHIPMENT_DATA_MISSING: "Some items are missing size or weight details, so delivery can't be priced yet. Contact StockOut support.",
+  FREIGHT_SHIPMENT_DATA_MISSING: "Some items are missing size or weight details, so delivery can't be priced yet. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   FREIGHT_PRICING_CONFIGURATION_INVALID: "Freight pricing is unavailable right now. Please try again later.",
   // Porter (pricing handoff v1.1/v1.2).
-  FREIGHT_LOCATION_RESTRICTED: "Delivery isn't available to this address yet: StockOut delivers in Dubai and Sharjah for now. Choose an address there, or contact StockOut support.",
+  FREIGHT_LOCATION_RESTRICTED: "Delivery isn't available to this address yet: StockOut delivers in Dubai and Sharjah for now. Choose an address there, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   FREIGHT_VEHICLE_SELECTION_REQUIRED: "Choose a delivery vehicle under Delivery.",
   FREIGHT_VEHICLE_UNAVAILABLE: "That vehicle isn't available for this route right now. Choose another one under Delivery.",
   FREIGHT_VEHICLE_UNSUITABLE: "That vehicle is too small for your items. Choose a bigger one under Delivery.",
   FREIGHT_VEHICLE_UNSUPPORTED: "Choose one of the vehicles listed under Delivery.",
-  FREIGHT_VEHICLE_SUITABILITY_UNVERIFIED: "We can't yet confirm a vehicle big enough for your items. Contact StockOut support to arrange delivery.",
+  FREIGHT_VEHICLE_SUITABILITY_UNVERIFIED: "We can't yet confirm a vehicle big enough for your items. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) to arrange delivery.",
   FREIGHT_CUSTOMER_CONTACT_INVALID: "Your delivery address needs a contact name and a UAE mobile number (05X XXX XXXX). Edit it under Delivery.",
   FREIGHT_PROVIDER_RATE_LIMITED: "Delivery pricing is busy. Please try again in a few seconds.",
   FREIGHT_PROVIDER_REQUEST_INVALID: "The delivery company couldn't price this address. Check the address and map pin under Delivery.",
@@ -58,7 +58,7 @@ const USE_BACKEND_MESSAGE = new Set(["COMMERCE_WHOLE_LOT_REQUIRED", "COMMERCE_MI
 
 /** Unknown codes get a safe generic message with the code as a support reference (never raw backend text). */
 export const blockerText = (b: Pick<CheckoutBlockerDto, "code" | "message">) =>
-  USE_BACKEND_MESSAGE.has(b.code) && b.message ? b.message : (BLOCKER_TEXT[b.code] ?? `Checkout can't continue right now. Contact StockOut support and quote ${b.code}.`);
+  USE_BACKEND_MESSAGE.has(b.code) && b.message ? b.message : (BLOCKER_TEXT[b.code] ?? `Checkout can't continue right now. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) and quote ${b.code}.`);
 
 /** Blockers the buyer clears on the checkout page itself (choosing who is buying), so the cart still lets them through. */
 export const RESOLVED_AT_CHECKOUT = new Set(["BUYER_ORGANIZATION_REQUIRED", "MULTIPLE_ORGANIZATIONS"]);
@@ -78,6 +78,6 @@ export function resolvedAtCheckout(code: string, ctx: { buyerOrganizationId?: st
  * (the checkout service's internal account check disagrees). Don't send a verified buyer back to verify.
  */
 export const IDENTITY_CONFIRMING =
-  "Your identity is verified. Checkout hasn't confirmed your account yet; this usually clears within a few minutes. If it doesn't, contact StockOut support.";
+  "Your identity is verified. Checkout hasn't confirmed your account yet; this usually clears within a few minutes. If it doesn't, contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).";
 
 export const identityBlockerText = (alreadyVerified: boolean) => (alreadyVerified ? IDENTITY_CONFIRMING : BLOCKER_TEXT.BUYER_IDENTITY_VERIFICATION_REQUIRED);

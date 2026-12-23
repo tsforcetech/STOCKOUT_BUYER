@@ -24,7 +24,7 @@ function describe(s: MarketplaceSellerDto) {
       icon: <WarningOctagonIcon />,
       tone: "danger" as const,
       title: "Seller account suspended",
-      body: "The marketplace team suspended this account. Listings can't be managed until it is reinstated. Contact support for details.",
+      body: "The marketplace team suspended this account. Listings can't be managed until it is reinstated. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) for details.",
       cta: null,
     };
   switch (s.verificationStatus) {

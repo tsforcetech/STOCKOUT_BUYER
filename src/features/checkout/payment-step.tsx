@@ -430,7 +430,7 @@ function CardPaymentStep({
       {orphan ? (
         <div role="alert" className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning-soft-foreground">
           <p className="font-bold">{CAPTURED_ORPHAN_MESSAGE}</p>
-          <p className="mt-1">StockOut&apos;s finance team is matching your payment{s.authorizedAmount ? ` of ${formatMoney(s.authorizedAmount, s.currency)}` : ""} to an order. Your items stay reserved while they do. Contact StockOut support if you need an update.</p>
+          <p className="mt-1">StockOut&apos;s finance team is matching your payment{s.authorizedAmount ? ` of ${formatMoney(s.authorizedAmount, s.currency)}` : ""} to an order. Your items stay reserved while they do. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if you need an update.</p>
           <Button size="sm" variant="secondary" className="mt-2" loading={status.isFetching} onClick={() => void status.refetch()}>
             <ArrowsClockwiseIcon /> Check again
           </Button>
@@ -498,7 +498,7 @@ function CardPaymentStep({
       ) : delayed ? (
         <div role="status" className="rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           <p className="font-medium">Verification delayed</p>
-          <p className="mt-1">We're still confirming your payment with the bank. Please don't pay again. Check again in a moment, or contact StockOut support if this doesn't clear.</p>
+          <p className="mt-1">We're still confirming your payment with the bank. Please don't pay again. Check again in a moment, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if this doesn't clear.</p>
           {s.canManualRefresh && (
             <Button size="sm" variant="secondary" className="mt-2" loading={status.isFetching} onClick={() => (setPollFrom(Date.now()), void status.refetch())}>
               <ArrowsClockwiseIcon /> Check again

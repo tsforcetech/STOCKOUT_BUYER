@@ -16,7 +16,7 @@ const MESSAGES: Record<string, string> = {
   INVITATION_EMAIL_MISMATCH: "This invitation was sent to a different email address. Sign in with that email to accept it.",
   USER_EMAIL_REQUIRED: "We couldn't read the email address on your account. Sign out and in again.",
   UAE_CALENDAR_COVERAGE_MISSING:
-    "Official UAE public holidays haven't been confirmed for that period yet, so the reporting deadline can't be calculated. Choose an effective date within the approved calendar or contact StockOut support.",
+    "Official UAE public holidays haven't been confirmed for that period yet, so the reporting deadline can't be calculated. Choose an effective date within the approved calendar or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   INVALID_CHANGE_CATEGORY: "Choose what changed.",
   REASON_REQUIRED: "Explain what changed and why.",
   CATEGORY_REQUIRED: "Choose what changed.",

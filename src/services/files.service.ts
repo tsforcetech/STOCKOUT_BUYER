@@ -67,7 +67,7 @@ function putToStorage(upload: CreateUploadResponse, file: File, onProgress?: (fr
         new ApiError({
           kind: "network",
           status: 0,
-          message: navigator.onLine === false ? defaultMessageFor("network") : "The file storage blocked this upload. It needs to allow uploads from this website (storage CORS settings) — please contact support.",
+          message: navigator.onLine === false ? defaultMessageFor("network") : "The file storage blocked this upload. It needs to allow uploads from this website (storage CORS settings) — please contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
         }),
       );
     xhr.onabort = () => reject(new ApiError({ kind: "aborted", status: 0, message: defaultMessageFor("aborted") }));

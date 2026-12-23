@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL, SUPPORT_NAME, SUPPORT_PHONE_E164 } from "../support";
 import { SITE_NAME, SITE_URL, absoluteUrl } from "./site";
 
 /** Spellings people use for the brand (Google site name and knowledge panel). */
@@ -16,6 +17,9 @@ export const organizationLd = () => ({
   sameAs: BRAND_PROFILES,
   address: { "@type": "PostalAddress", addressLocality: "Dubai", addressCountry: "AE" },
   areaServed: { "@type": "Country", name: "United Arab Emirates" },
+  email: SUPPORT_EMAIL,
+  telephone: SUPPORT_PHONE_E164,
+  contactPoint: [{ "@type": "ContactPoint", contactType: "customer support", name: SUPPORT_NAME, telephone: SUPPORT_PHONE_E164, email: SUPPORT_EMAIL, areaServed: "AE", availableLanguage: ["English", "Arabic"] }],
   description: "B2B marketplace for verified surplus stock, excess inventory and unused construction and industrial materials in the UAE.",
 });
 

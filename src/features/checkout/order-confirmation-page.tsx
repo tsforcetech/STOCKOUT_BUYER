@@ -1,4 +1,5 @@
 import { trackPurchase } from "@/lib/analytics/events";
+import { SupportHelp } from "@/components/common/support-contact";
 import { useEffect } from "react";
 import { showVat } from "@/lib/tax";
 import { Link, useParams } from "react-router";
@@ -179,6 +180,12 @@ export default function OrderConfirmationPage() {
         </>
       )}
 
+      <SupportHelp
+        className="mt-8"
+        title="Questions about your order?"
+        message="Contact StockOut Support and quote your order number."
+        topic={o ? `Help with StockOut order ${o.orderNumber}` : "Help with my StockOut order"}
+      />
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
         <Button asChild size="lg" className="rounded-full">
           <Link to={orderId ? `/account/orders/${orderId}` : "/account/orders"}>View order</Link>

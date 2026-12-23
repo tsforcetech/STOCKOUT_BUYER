@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { SupportHelp } from "@/components/common/support-contact";
 import { useSeo } from "@/lib/seo/use-seo";
 import { organizationLd, websiteLd, BRAND_PROFILES } from "@/lib/seo/schema";
 import { ABOUT_DESCRIPTION, ABOUT_SECTIONS, ABOUT_TITLE } from "@/lib/seo/home-copy";
@@ -20,13 +21,13 @@ export default function AboutPage() {
         ))}
       </div>
       <p className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <a href="mailto:info@stockoutme.com" className="font-medium underline underline-offset-4">info@stockoutme.com</a>
         {BRAND_PROFILES.map((u) => (
           <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4">
             {u.includes("linkedin") ? "LinkedIn" : "Instagram"}
           </a>
         ))}
       </p>
+      <SupportHelp title="Contact StockOut Support" className="mt-6" />
       <div className="mt-8 flex flex-wrap gap-3">
         <Link to="/" className="inline-flex h-11 items-center rounded-full bg-ink px-6 text-sm font-medium text-ink-foreground hover:bg-ink-hover">
           Browse surplus stock

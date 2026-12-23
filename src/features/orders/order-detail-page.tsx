@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router";
+import { SupportHelp } from "@/components/common/support-contact";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { Skeleton } from "@/components/ui/misc";
@@ -30,7 +31,15 @@ export default function OrderDetailPage() {
         ) : q.error || !q.data ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : (
-          <BuyerOrderDetail order={q.data} actions={<BuyAgain order={q.data} />} />
+          <>
+            <BuyerOrderDetail order={q.data} actions={<BuyAgain order={q.data} />} />
+            <SupportHelp
+              className="mt-6"
+              title="Need help with this order?"
+              message="Questions about delivery, payment, documents or cancelling? Contact StockOut Support and quote your order number."
+              topic={`Help with StockOut order ${q.data.orderNumber}`}
+            />
+          </>
         )}
       </div>
     </div>

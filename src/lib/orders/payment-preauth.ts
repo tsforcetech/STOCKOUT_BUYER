@@ -86,7 +86,7 @@ export const PREAUTH_MESSAGES: Record<string, string> = {
   PAYMENT_PREAUTH_CHECKOUT_VALIDATION_FAILED: "Your cart isn't ready for payment. Fix the items marked above first.",
   PAYMENT_PREAUTH_EMPTY_CHECKOUT: "Your cart is empty.",
   PAYMENT_PREAUTH_CART_MISMATCH: "Your cart changed. Reload to review the latest prices and stock, then try again.",
-  PAYMENT_PREAUTH_ALREADY_AUTHORIZED_PROTECTED: "This payment is already authorised and held for your order, so it can't be cancelled here. Contact StockOut support if you need to cancel.",
+  PAYMENT_PREAUTH_ALREADY_AUTHORIZED_PROTECTED: "This payment is already authorised and held for your order, so it can't be cancelled here. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if you need to cancel.",
   PAYMENT_PREAUTH_NOT_FOUND: "We couldn't find this payment. Start the payment again.",
   PAYMENT_PREAUTH_FORBIDDEN: "We couldn't find this payment. Start the payment again.",
   PAYMENT_PREAUTH_INVALID_ATTEMPT_ID: "We couldn't find this payment. Start the payment again.",

@@ -21,6 +21,6 @@ export function placementOutcome(error: unknown): PlacementOutcome {
 }
 
 export const PLACEMENT_TEXT: Record<Exclude<PlacementOutcome, "failed">, string> = {
-  uncertain: "We're confirming your order status. Please don't place the order again. Check My orders in a few minutes, or contact StockOut support if it doesn't appear.",
+  uncertain: "We're confirming your order status. Please don't place the order again. Check My orders in a few minutes, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if it doesn't appear.",
   disabled: "Ordering isn't open yet. Your cart is saved.",
 };

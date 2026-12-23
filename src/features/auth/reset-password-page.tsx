@@ -1,4 +1,5 @@
 import * as React from "react";
+import { AuthSupport } from "@/components/common/support-contact";
 import { Link, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -136,6 +137,7 @@ export default function ResetPasswordPage() {
                 Back to log in
               </Link>
             </p>
+            <AuthSupport topic="Help resetting my StockOut password" />
           </form>
         )}
       </AuthCard>

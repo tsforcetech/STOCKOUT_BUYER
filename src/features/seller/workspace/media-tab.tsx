@@ -92,7 +92,7 @@ export function MediaTab({ sellerId, listing }: { sellerId: string; listing: Lis
         <Notice title="Known marketplace limitations">
           <ul className="list-disc space-y-1 pl-4">
             <li>A listing needs at least one photo to be submitted, and a primary photo to go live. (A document alone is accepted on submit but won't let it go live.)</li>
-            <li>Resuming a paused listing re-checks the primary photo and can fail with “not ready” due to a known ownership check issue. Contact support if that happens.</li>
+            <li>Resuming a paused listing re-checks the primary photo and can fail with “not ready” due to a known ownership check issue. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if that happens.</li>
           </ul>
         </Notice>
       )}

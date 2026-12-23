@@ -16,6 +16,8 @@ import { landingCopy } from "../src/lib/seo/landing-copy";
 import { ABOUT_DESCRIPTION, ABOUT_SECTIONS, ABOUT_TITLE, EMIRATE_LINKS, HOME_DESCRIPTION, HOME_FAQ, HOME_H1, HOME_SECTIONS, HOME_TITLE, SEO_KEYWORDS } from "../src/lib/seo/home-copy";
 import { EMIRATES, SEO_INDEXING, SEO_MODE, SITE_PAGE_PATHS, SITE_URL, absoluteUrl, categoryPath, isCategoryPage, listingPath, pathIndexable } from "../src/lib/seo/site";
 import { breadcrumbLd, organizationLd, websiteLd } from "../src/lib/seo/schema";
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_E164 } from "../src/lib/support";
+import { CONTACT_DESCRIPTION, CONTACT_TITLE } from "../src/features/about/contact-copy";
 import type { SeoInput } from "../src/lib/seo/use-seo";
 
 const DIST = path.resolve(process.argv[2] ?? "dist");
@@ -302,7 +304,18 @@ async function main() {
       shell(
         `<h1>About StockOut</h1><p>${esc(ABOUT_DESCRIPTION)}</p>` +
           ABOUT_SECTIONS.map((x) => `<h2>${esc(x.heading)}</h2><p>${esc(x.body)}</p>`).join("") +
-          `<p><a href="/">StockOut home</a> · <a href="/sell">Sell on StockOut</a> · <a href="mailto:info@stockoutme.com">info@stockoutme.com</a></p>`,
+          `<p><a href="/">StockOut home</a> · <a href="/sell">Sell on StockOut</a> · <a href="/contact">Contact StockOut Support</a> · <a href="tel:${SUPPORT_PHONE_E164}">${SUPPORT_PHONE}</a> · <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`,
+      ),
+    ),
+  );
+  write(
+    "/contact",
+    page(
+      template,
+      { title: CONTACT_TITLE, description: CONTACT_DESCRIPTION, path: "/contact", jsonLd: [organizationLd()] },
+      shell(
+        `<h1>Contact StockOut Support</h1><p>${esc(CONTACT_DESCRIPTION)}</p>` +
+          `<p>Phone and WhatsApp: <a href="tel:${SUPPORT_PHONE_E164}">${SUPPORT_PHONE}</a></p><p>Email: <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>`,
       ),
     ),
   );

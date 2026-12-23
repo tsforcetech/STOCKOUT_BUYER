@@ -1,4 +1,5 @@
 import { trackViewItem } from "@/lib/analytics/events";
+import { SupportLinks } from "@/components/common/support-contact";
 import { sellerLabel } from "@/lib/seller-code";
 import * as React from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -273,6 +274,11 @@ export default function ListingDetailPage() {
               title={l.isAvailable ? "Need more, or a different spec?" : "Out of stock? Request a quote"}
               body="Send a request for quote. Verified sellers with matching stock reply."
             />
+
+            <div className="mt-3 text-xs text-muted-foreground" data-testid="listing-support">
+              Questions about this item, delivery or payment? Ask StockOut Support:
+              <SupportLinks topic={`Question about StockOut listing ${l.listingNumber}: ${l.title}`} className="mt-1.5 text-xs" />
+            </div>
 
             <section aria-label="Seller" className="mt-5 rounded-xl border border-border p-4">
               <div className="flex items-center gap-3">

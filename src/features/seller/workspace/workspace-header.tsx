@@ -183,7 +183,7 @@ export function WorkspaceHeader({ sellerId, listing, moderation: lastDecision }:
         {listing.status === "SUSPENDED" && (
           <Notice tone="warning" title="This listing is hidden from buyers">
             If you paused it, you can resume it. If the marketplace team
-            suspended it, resuming is blocked — contact support. Resuming needs
+            suspended it, resuming is blocked — contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com). Resuming needs
             a verified seller account, stock above 0 and a primary image.
           </Notice>
         )}

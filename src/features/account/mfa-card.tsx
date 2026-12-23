@@ -75,7 +75,7 @@ export function MfaCard() {
       <FormError message={error} />
       {enabled ? (
         <p role="note" className="rounded-md border border-border bg-surface-muted px-3 py-2 text-xs text-muted-foreground">
-          Turning MFA off is not available: the identity service's disable endpoint currently rejects every request (step-up proof bug). Contact StockOut support if you need it removed.
+          Turning MFA off is not available: the identity service's disable endpoint currently rejects every request (step-up proof bug). Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if you need it removed.
         </p>
       ) : !user?.emailVerified ? (
         <p role="note" className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground">

@@ -6,6 +6,7 @@ import { useAuthDialog } from "@/features/auth/auth-dialog";
 import { useRfq } from "@/features/rfq/rfq-dialog";
 import { useCookieConsent } from "@/features/privacy/cookie-consent";
 import { policyPath } from "@/features/legal/queries";
+import { SupportLinks } from "@/components/common/support-contact";
 
 /** Figma home footer (dark band with link columns and oversized wordmark). Only links to pages that exist. */
 export function SiteFooter() {
@@ -59,6 +60,7 @@ export function SiteFooter() {
       title: "Legal",
       links: [
         ["About StockOut", "/about"],
+        ["Contact us", "/contact"],
         ["Terms of use", policyPath("STK-POL-WEB-001")],
         ["Privacy policy", policyPath("STK-POL-PRV-001")],
         ["Cookie policy", policyPath("STK-POL-CKE-001")],
@@ -78,6 +80,8 @@ export function SiteFooter() {
               the businesses that have surplus stock with the people who need
               it.
             </p>
+            <p className="mt-6 text-sm font-semibold text-action">StockOut Support</p>
+            <SupportLinks tone="light" className="mt-2 flex-col items-start" />
           </div>
           {cols.map((c) => (
             <div key={c.title}>

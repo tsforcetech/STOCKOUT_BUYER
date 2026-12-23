@@ -203,7 +203,7 @@ export function SellerOrderInvoices({ sellerId, subOrderId }: { sellerId: string
         <h2 className="font-heading text-lg font-bold text-foreground">Orders &amp; invoices</h2>
         <p role="alert" data-testid="seller-docs-error" className="mt-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-soft-foreground">
           {isApiError(q.error) && q.error.status === 403
-            ? "Your documents for this order can't be shown: StockOut's server didn't give your account access to them. This is a known issue and is being fixed. Contact StockOut support if you need a copy now."
+            ? "Your documents for this order can't be shown: StockOut's server didn't give your account access to them. This is a known issue and is being fixed. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com) if you need a copy now."
             : "Your documents for this order couldn't be loaded. Try again in a moment."}
         </p>
       </section>

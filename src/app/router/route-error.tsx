@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SupportHelp } from "@/components/common/support-contact";
 import { isRouteErrorResponse, Link, useLocation, useRouteError } from "react-router";
 import { isLoadFailure, reloadOnce } from "@/lib/utils/reload";
 import { WarningIcon } from "@phosphor-icons/react";
@@ -48,6 +49,9 @@ export function RouteError() {
           <Button variant="secondary" asChild>
             <Link to="/">Go to home</Link>
           </Button>
+        </div>
+        <div className="mt-6 text-left">
+          <SupportHelp title="Still not working?" message="Contact StockOut Support. Tap Copy details above and send them to us." topic="StockOut page error" />
         </div>
       </div>
     </div>

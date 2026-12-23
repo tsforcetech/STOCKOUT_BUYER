@@ -1,4 +1,5 @@
 import * as React from "react";
+import { SupportHelp } from "@/components/common/support-contact";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -41,8 +42,8 @@ const STUCK_MS = 15 * 60_000;
 const ROW_FIX: Record<string, string> = {
   LOCATION_CITY_REQUIRED: "Add the pickup city or area (for example Al Quoz) in the City column. A city is needed whenever an emirate is given.",
   MARKETPLACE_LISTING_LOCATION_INVALID: "Add the pickup city or area in the City column. Emirate and city are needed together.",
-  UNIT_NOT_ALLOWED: "This category has no units set up yet, so StockOut must add them before it can be imported. Contact StockOut support, or choose another category.",
-  CONDITION_NOT_ALLOWED: "This condition isn't allowed in this category. Use one of the category's conditions, or contact StockOut support.",
+  UNIT_NOT_ALLOWED: "This category has no units set up yet, so StockOut must add them before it can be imported. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com), or choose another category.",
+  CONDITION_NOT_ALLOWED: "This condition isn't allowed in this category. Use one of the category's conditions, or contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
 };
 
 export default function SellerImportJobPage() {
@@ -152,6 +153,7 @@ function JobView({ sellerId, jobId }: { sellerId: string; jobId: string }) {
       <Actions sellerId={sellerId} r={r} onChanged={refreshAll} />
       <ReplaceFiles sellerId={sellerId} r={r} onChanged={refreshAll} />
       <Rows sellerId={sellerId} jobId={jobId} status={r.status} />
+      <SupportHelp className="mt-6" title="Stuck with this import?" message="Send StockOut Support the file and the row numbers with errors and we'll help." topic="Help with a StockOut bulk import" />
     </>
   );
 }

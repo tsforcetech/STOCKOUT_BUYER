@@ -17,7 +17,7 @@ const ORG_ERRORS: Record<string, string> = {
   BUYER_IDENTITY_VERIFICATION_REQUIRED: "Verify your identity before choosing who is buying.",
   BUYER_VERIFICATION_REQUIRED: "Verify your identity before choosing who is buying.",
   BUYER_REVERIFICATION_MANDATORY: "Please verify your identity again before buying.",
-  BUYER_ACCOUNT_HOLDER_MISMATCH: "This buyer account belongs to another account holder. Contact StockOut support.",
+  BUYER_ACCOUNT_HOLDER_MISMATCH: "This buyer account belongs to another account holder. Contact StockOut Support (+971 50 285 7003, call or WhatsApp, or info@stockoutme.com).",
   CART_CONCURRENCY_CONFLICT: "Your cart changed in another window. We've reloaded it; choose again.",
 };
 
