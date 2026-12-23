@@ -292,7 +292,7 @@ export function ListingDetailsForm({ categoryId, categoryLabel, onChangeCategory
             <h3 id="location-heading" className="font-heading text-base font-bold text-foreground">
               Location &amp; availability
             </h3>
-            <p className="text-sm text-muted-foreground">Where buyers collect or inspect the goods. Fill in all three location fields or none.</p>
+            <p className="text-sm text-muted-foreground">Where buyers collect or inspect the goods. All optional: fill in what you know (for example just the emirate).</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <FormField label="Country code" htmlFor="countryCode" error={errors.countryCode?.message}>
