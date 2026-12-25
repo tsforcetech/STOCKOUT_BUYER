@@ -105,6 +105,9 @@ jobs:
           VITE_PAYMENT_PREAUTH: "on"
           VITE_ORDER_PLACEMENT: "on"
           VITE_ORDER_LIFECYCLE: "on"
+          # Green points / impact reports (buyer + seller). On since 25 Dec 2026 (owner decision). Routes live; until
+          # factors are approved and snapshots exist, each order shows "not available yet", never a made-up zero.
+          VITE_SUSTAINABILITY_REPORTS: "on"
           # Firebase web push: public web-app config + public VAPID key (handoff 26 Nov §6). Push stays off until
           # FIREBASE_WEB_API_KEY is set as a repository variable.
           VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_WEB_API_KEY }}
